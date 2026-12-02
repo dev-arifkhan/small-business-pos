@@ -133,6 +133,28 @@ Views.settings = {
           chk('print_silent', 'Print without showing the Windows print dialog', S.print_silent), chk('auto_print', 'Print the receipt automatically after each sale', S.auto_print),
           h('h3', { style: { marginTop: '8px' } }, 'Security'),
           field('Sign out automatically after (minutes, 0 = never)', inp('idle_logout_min', { value: S.idle_logout_min, inputmode: 'numeric' }))]);
+        const recoveryCard = h('div', { class: 'card', style: { marginTop: '14px' } },
+          h('h3', null, 'Owner account recovery'),
+          h('p', { class: 'muted' }, 'Create a new one-time recovery code if you have lost the code saved during setup. Creating a new code immediately invalidates the previous one.'),
+          field('Confirm your current owner password', inp('recovery_current_password', { type: 'password', maxlength: 128, autocomplete: 'current-password' })),
+          h('div', { class: 'form-error' }),
+          h('button', { class: 'btn', type: 'button', onclick: async (e) => {
+            const input = recoveryCard.querySelector('[name=recovery_current_password]');
+            const error = recoveryCard.querySelector('.form-error');
+            error.textContent = '';
+            try {
+              const result = await busy(e.currentTarget, () => api('auth:rotateRecoveryCode', { currentPassword: input.value }));
+              const code = result.recoveryCode;
+              const display = h('div', { class: 'banner', style: { marginTop: '12px', fontSize: '18px', fontWeight: '700', userSelect: 'all', overflowWrap: 'anywhere' } }, code);
+              const actions = h('div', { class: 'row wrap' },
+                h('button', { class: 'btn', onclick: async () => { try { await navigator.clipboard.writeText(code); toast('Recovery code copied', 'ok'); } catch (_) { toast('Select and copy the code manually.', 'error'); } } }, 'Copy code'),
+                h('button', { class: 'btn', onclick: () => { display.remove(); actions.remove(); } }, 'Hide code'));
+              recoveryCard.append(display, actions);
+              input.value = '';
+              toast('New recovery code created. Save it now.', 'ok');
+            } catch (ex) { error.textContent = ex.message; }
+          } }, 'Generate new recovery code'));
+        area.append(recoveryCard);
         area.append(h('div', { class: 'card', style: { marginTop: '14px' } }, h('h3', null, 'About'), h('dl', { class: 'kv' },
           h('dt', null, 'Version'), h('dd', null, info.version), h('dt', null, 'Data folder'), h('dd', null, info.dataDir), h('dt', null, 'Database file'), h('dd', null, info.dbPath))));
       },
