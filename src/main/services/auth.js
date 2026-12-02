@@ -14,7 +14,7 @@ const RECOVERY_LOCK_MS = 15 * 60 * 1000;
 const DUMMY_RECOVERY_HASH = crypto.createHash('sha256').update('not-a-real-recovery-code').digest();
 
 function normalizeRecoveryCode(code) {
-  return typeof code === 'string' ? code.replace(/[\\s-]/g, '').toUpperCase() : '';
+  return typeof code === 'string' ? code.replace(/[\s-]/g, '').toUpperCase() : '';
 }
 function recoveryHash(code) {
   return crypto.createHash('sha256').update(normalizeRecoveryCode(code), 'utf8').digest('hex');
@@ -73,16 +73,12 @@ function completeSetup(data) {
     if (logo) Settings.setLogo(logo, null);
     const info = database.prepare('INSERT INTO users(username,display_name,password_hash,role,created_at) VALUES (?,?,?,?,?)')
       .run(username, display, hash, 'owner', new Date().toISOString());
-    const recoveryCode = makeRecoveryCode();
+    recoveryCode = makeRecoveryCode();
     database.prepare('INSERT INTO recovery_credentials(user_id,code_hash,created_at) VALUES (?,?,?)')
       .run(Number(info.lastInsertRowid), recoveryHash(recoveryCode), new Date().toISOString());
     Settings.setInternal('setup_complete', '1');
     // Recovery code is returned once after the transaction; only its hash is stored.
   })();
-  // Generate a fresh one-time code for the initial owner; the transaction above stored only its hash.
-  recoveryCode = makeRecoveryCode();
-  database.prepare('UPDATE recovery_credentials SET code_hash=?, created_at=? WHERE user_id=(SELECT id FROM users WHERE username=?)')
-    .run(recoveryHash(recoveryCode), new Date().toISOString(), username);
   Audit.log({ username }, 'setup.complete', 'Store set up');
   return { ...login(username, password), recoveryCode };
 }
