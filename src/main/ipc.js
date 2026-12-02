@@ -54,13 +54,20 @@ def('setup:pickLogo', PUBLIC, async () => {
   if (!Auth.needsSetup()) throw new AppError('Setup has already been completed.', 'FORBIDDEN');
   return { logo: await pickImage() };
 });
-def('setup:complete', PUBLIC, (p) => { current = Auth.completeSetup(p); return { user: current, settings: Settings.getPublic() }; });
+def('setup:complete', PUBLIC, (p) => {
+  const result = Auth.completeSetup(p);
+  const { recoveryCode, ...user } = result;
+  current = user;
+  return { user: current, settings: Settings.getPublic(), recoveryCode };
+});
+def('auth:recover', PUBLIC, (p) => Auth.recoverPassword(p && p.username, p && p.recoveryCode, p && p.password));
 def('auth:login', PUBLIC, (p) => {
   current = Auth.login(p && p.username, p && p.password);
   return { user: current, settings: Settings.getPublic() };
 });
 def('auth:logout', ANY, () => { Audit.log(current, 'auth.logout', null); current = null; return true; });
 def('auth:changePassword', ANY, (p, u) => Auth.changePassword(u.id, p.current, p.next));
+def('auth:rotateRecoveryCode', OWNER, (p, u) => Auth.rotateRecoveryCode(u.id, p.currentPassword));
 
 // ---------- settings ----------
 def('settings:public', ANY, () => Settings.getPublic());

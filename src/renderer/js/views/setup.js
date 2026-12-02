@@ -99,7 +99,16 @@ Views.setup = function renderSetup(root, onDone) {
       await busy(next, async () => {
         const r = await api('setup:complete', data);
         data.password = data.password2 = '';
-        onDone(r);
+        const code = h('div', { class: 'banner', style: { fontSize: '18px', fontWeight: '700', userSelect: 'all', overflowWrap: 'anywhere', margin: '16px 0' } }, r.recoveryCode);
+        root.replaceChildren(h('div', { class: 'center-page' }, h('div', { class: 'card setup-card' },
+          h('h1', null, 'Save your recovery code'), 
+          h('p', { class: 'muted' }, 'This code is the only way to reset the owner password if you forget it. It is shown only once. Keep it somewhere private and do not share it.'),
+          code,
+          h('button', { class: 'btn', style: { width: '100%' }, onclick: async () => {
+            try { await navigator.clipboard.writeText(r.recoveryCode); toast('Recovery code copied', 'ok'); }
+            catch (_) { toast('Select and copy the code manually.', 'error'); }
+          } }, 'Copy recovery code'),
+          h('button', { class: 'btn primary', style: { width: '100%', marginTop: '8px' }, onclick: () => onDone({ user: r.user, settings: r.settings }) }, 'I have saved it — continue'))));
       });
     } catch (ex) { err.textContent = ex.message; }
   });

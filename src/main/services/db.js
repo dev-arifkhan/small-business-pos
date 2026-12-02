@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const Database = require('better-sqlite3');
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 let db = null;
 let dbFile = null;
 
@@ -134,6 +134,15 @@ BEGIN SELECT RAISE(ABORT, 'Completed sales cannot be edited'); END;
 CREATE TRIGGER sale_items_immutable BEFORE UPDATE OF
   sale_id, name, code, qty, unit_price, gross, discount, net ON sale_items
 BEGIN SELECT RAISE(ABORT, 'Completed sales cannot be edited'); END;
+`,
+  2: `
+CREATE TABLE recovery_credentials (
+  user_id         INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  code_hash       TEXT NOT NULL,
+  failed_attempts INTEGER NOT NULL DEFAULT 0,
+  locked_until    INTEGER NOT NULL DEFAULT 0,
+  created_at      TEXT NOT NULL
+);
 `,
 };
 
