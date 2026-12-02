@@ -1,0 +1,110 @@
+'use strict';
+// First-run wizard: store details -> invoice & tax -> owner account.
+Views.setup = function renderSetup(root, onDone) {
+  const data = { currency_code: 'INR', currency_symbol: '₹', invoice_prefix: 'INV', invoice_footer: 'Thank you for visiting!',
+    tax_enabled: false, tax_name: 'GST', tax_rate_pct: '', tax_inclusive: true };
+  let step = 0;
+  const err = h('div', { class: 'form-error' });
+
+  const steps = [
+    { title: 'Your store', render() {
+      const logoBox = h('div', { class: 'row', style: { marginBottom: '12px' } });
+      const showLogo = () => {
+        logoBox.replaceChildren(
+          data.logo ? h('img', { class: 'logo-prev', src: data.logo, alt: 'Logo' }) : h('span', { class: 'muted small' }, 'No logo selected (optional)'),
+          h('button', { class: 'btn sm', type: 'button', onclick: async () => {
+            try { const r = await api('setup:pickLogo'); if (r.logo) { data.logo = r.logo; showLogo(); } } catch (e) { err.textContent = e.message; }
+          } }, data.logo ? 'Change logo' : 'Choose logo…'),
+          data.logo ? h('button', { class: 'btn sm', type: 'button', onclick: () => { data.logo = ''; showLogo(); } }, 'Remove') : null);
+      };
+      showLogo();
+      return [
+        field('Store / business name', inp('store_name', { value: data.store_name, required: true, maxlength: 100, autofocus: true }), null, true),
+        field('Owner name', inp('owner_name', { value: data.owner_name, required: true, maxlength: 100 }), null, true),
+        field('Store address', h('textarea', { class: 'input', name: 'store_address', maxlength: 300, required: true }, data.store_address || ''), 'Printed on every invoice', true),
+        h('div', { class: 'cols c2' },
+          field('Phone number', inp('phone', { value: data.phone, required: true, maxlength: 30, inputmode: 'tel' }), null, true),
+          field('Email (optional)', inp('email', { value: data.email, type: 'email', maxlength: 120 }))),
+        field('GSTIN (optional)', inp('gstin', { value: data.gstin, maxlength: 15, placeholder: '15 characters' })),
+        h('div', { class: 'field' }, h('span', null, 'Store logo'), logoBox),
+      ];
+    } },
+    { title: 'Invoices, currency & tax', render() {
+      const preset = sel('', [['INR|₹', 'Indian Rupee (₹)'], ['USD|$', 'US Dollar ($)'], ['EUR|€', 'Euro (€)'], ['GBP|£', 'Pound (£)'], ['AED|AED', 'UAE Dirham'], ['custom', 'Other…']], `${data.currency_code}|${data.currency_symbol}`);
+      const code = inp('currency_code', { value: data.currency_code, maxlength: 3, required: true });
+      const sym = inp('currency_symbol', { value: data.currency_symbol, maxlength: 4, required: true });
+      preset.addEventListener('change', () => { if (preset.value !== 'custom') { const [c, s] = preset.value.split('|'); code.value = c; sym.value = s; } });
+      const taxFields = h('div', { class: data.tax_enabled ? '' : 'hidden' },
+        h('div', { class: 'cols c3' },
+          field('Tax name', inp('tax_name', { value: data.tax_name, maxlength: 20 })),
+          field('Rate (%)', inp('tax_rate_pct', { value: data.tax_rate_pct, inputmode: 'decimal', placeholder: 'e.g. 5' })),
+          field('Prices are', sel('tax_inclusive', [['1', 'Tax inclusive'], ['0', 'Tax extra']], data.tax_inclusive ? '1' : '0'))));
+      const taxChk = chk('tax_enabled', 'Charge tax on bills', data.tax_enabled);
+      taxChk.querySelector('input').addEventListener('change', (e) => taxFields.classList.toggle('hidden', !e.target.checked));
+      return [
+        field('Currency', preset),
+        h('div', { class: 'cols c2' }, field('Currency code', code), field('Currency symbol', sym)),
+        h('div', { class: 'cols c2' },
+          field('Invoice prefix', inp('invoice_prefix', { value: data.invoice_prefix, maxlength: 10 }), 'e.g. INV → INV-000001'),
+          h('span')),
+        field('Invoice footer message', h('textarea', { class: 'input', name: 'invoice_footer', maxlength: 200 }, data.invoice_footer || '')),
+        taxChk, taxFields,
+      ];
+    } },
+    { title: 'Owner account', render() {
+      return [
+        h('p', { class: 'muted' }, 'This account has full access. You can add cashier accounts later in Settings → Users.'),
+        field('Username', inp('username', { value: data.username, required: true, minlength: 3, maxlength: 30, autofocus: true }), 'Letters, digits, dot, dash, underscore', true),
+        h('div', { class: 'cols c2' },
+          field('Password', inp('password', { type: 'password', required: true, minlength: 8, maxlength: 128 }), 'At least 8 characters', true),
+          field('Confirm password', inp('password2', { type: 'password', required: true, maxlength: 128 }), null, true)),
+      ];
+    } },
+  ];
+
+  const form = h('form', { novalidate: true });
+  const bar = h('div', { class: 'steps' });
+  const back = h('button', { class: 'btn', type: 'button', onclick: () => { Object.assign(data, read()); step--; draw(); } }, 'Back');
+  const next = h('button', { class: 'btn primary', type: 'submit' }, 'Next');
+
+  function read() {
+    const v = collect(form);
+    if ('tax_inclusive' in v) v.tax_inclusive = v.tax_inclusive === '1';
+    return v;
+  }
+
+  function draw() {
+    err.textContent = '';
+    bar.replaceChildren(...steps.map((_, i) => h('span', { class: i <= step ? 'on' : '' })));
+    form.replaceChildren(h('h2', { style: { marginBottom: '12px' } }, `Step ${step + 1} of ${steps.length} — ${steps[step].title}`), ...steps[step].render(), err,
+      h('div', { class: 'row spread', style: { marginTop: '8px' } }, step > 0 ? back : h('span'), next));
+    next.textContent = step === steps.length - 1 ? 'Finish setup' : 'Next';
+    form.append(); const f = form.querySelector('[autofocus]'); if (f) f.focus();
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    Object.assign(data, read());
+    const need = (k, label) => { if (!String(data[k] || '').trim()) throw new Error(`${label} is required.`); };
+    try {
+      if (step === 0) { need('store_name', 'Store name'); need('owner_name', 'Owner name'); need('store_address', 'Store address'); need('phone', 'Phone number'); }
+      if (step === 1) {
+        need('currency_code', 'Currency code'); need('currency_symbol', 'Currency symbol');
+        if (data.tax_enabled && !Money.parsePercent(data.tax_rate_pct)) throw new Error('Enter a tax rate between 0 and 100 (for example 5).');
+      }
+      if (step < steps.length - 1) { step++; draw(); return; }
+      need('username', 'Username');
+      if ((data.password || '').length < 8) throw new Error('Password must be at least 8 characters.');
+      if (data.password !== data.password2) throw new Error('Passwords do not match.');
+      await busy(next, async () => {
+        const r = await api('setup:complete', data);
+        data.password = data.password2 = '';
+        onDone(r);
+      });
+    } catch (ex) { err.textContent = ex.message; }
+  });
+
+  root.replaceChildren(h('div', { class: 'center-page' }, h('div', { class: 'card setup-card' },
+    h('h1', null, 'Welcome to Small Business POS'), h('p', { class: 'muted', style: { margin: '2px 0 0' } }, 'Let’s set up your store. This takes about a minute.'), bar, form)));
+  draw();
+};
