@@ -351,3 +351,17 @@ test('owner recovery code is hashed, single-use, rotates after recovery, and res
   assert.equal(Auth.login('asha', 'final-pass-123').role, 'owner');
   assert.throws(() => Auth.recoverPassword('asha', rotated.recoveryCode, 'short'), /at least 8 characters/);
 });
+
+
+test('recovery attempts are throttled and inactive owners cannot recover', () => {
+  Auth.saveUser({ username: 'recovery-owner', display_name: 'Recovery Owner', role: 'owner', active: true, password: 'temp-pass-123' }, owner);
+  const temp = Auth.login('recovery-owner', 'temp-pass-123');
+  const code = Auth.rotateRecoveryCode(temp.id, 'temp-pass-123').recoveryCode;
+  for (let i = 0; i < 5; i++) {
+    assert.throws(() => Auth.recoverPassword('recovery-owner', 'WRONG-CODE', 'new-pass-123'), /Unable to recover/);
+  }
+  assert.throws(() => Auth.recoverPassword('recovery-owner', code, 'new-pass-123'), /Unable to recover/);
+  Auth.rotateRecoveryCode(temp.id, 'temp-pass-123'); // authenticated owner can replace a locked code
+  db.get().prepare("UPDATE users SET active=0 WHERE id=?").run(temp.id);
+  assert.throws(() => Auth.recoverPassword('recovery-owner', code, 'new-pass-123'), /Unable to recover/);
+});
