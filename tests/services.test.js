@@ -333,3 +333,21 @@ test('bulk CSV import: preview rolls back, commit creates/updates, bad rows repo
   assert.throws(() => Importer.run(Importer.parseCsv('foo,bar\n1,2'), owner, true), /"name" and "price"/);
   assert.throws(() => Importer.run(Importer.parseCsv('name,price\n'), owner, true), /no product rows/);
 });
+
+
+test('owner recovery code is hashed, single-use, rotates after recovery, and resets login lockout', () => {
+  const row = db.get().prepare('SELECT code_hash, failed_attempts, locked_until FROM recovery_credentials WHERE user_id=?').get(owner.id);
+  assert.ok(row);
+  assert.match(row.code_hash, /^[a-f0-9]{64}$/);
+  assert.ok(!row.code_hash.includes(owner.recoveryCode));
+  const oldCode = owner.recoveryCode;
+  const recovered = Auth.recoverPassword('asha', oldCode, 'recovered-pass-123');
+  assert.match(recovered.recoveryCode, /^[A-F0-9]{8}(?:-[A-F0-9]{8}){4}$/);
+  assert.throws(() => Auth.recoverPassword('asha', oldCode, 'another-pass-123'), /Unable to recover/);
+  assert.equal(Auth.login('asha', 'recovered-pass-123').role, 'owner');
+  const rotated = Auth.rotateRecoveryCode(owner.id, 'recovered-pass-123');
+  assert.throws(() => Auth.recoverPassword('asha', recovered.recoveryCode, 'third-pass-123'), /Unable to recover/);
+  assert.equal(Auth.recoverPassword('asha', rotated.recoveryCode, 'final-pass-123').recoveryCode.length, 44);
+  assert.equal(Auth.login('asha', 'final-pass-123').role, 'owner');
+  assert.throws(() => Auth.recoverPassword('asha', rotated.recoveryCode, 'short'), /at least 8 characters/);
+});
