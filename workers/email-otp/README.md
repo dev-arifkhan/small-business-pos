@@ -11,7 +11,7 @@ This service keeps the Resend API key off the Electron client. The desktop app m
 5. Copy `wrangler.toml.example` to `wrangler.toml`, then replace `database_id` with the actual D1 ID.
 6. Set Worker secrets/variables:
    - Secret `RESEND_API_KEY`: your Resend API key
-   - Variable `FROM_EMAIL`: a sender address on your verified domain, e.g. `Small Business POS <verify@yourdomain.com>`\n   - Secret `RATE_LIMIT_SECRET`: a long random secret used to hash network identifiers for daily throttling
+   - Variable `FROM_EMAIL`: a sender address on your verified domain, e.g. `Small Business POS <verify@yourdomain.com>`\n   - Secret `RATE_LIMIT_SECRET`: a long random secret used to hash network identifiers for daily throttling\n   - Secret `OTP_HASH_SECRET`: a separate long random secret used to HMAC OTPs before storing them
 7. Deploy the Worker from this folder with Wrangler (`npx wrangler deploy`).
 8. Copy the deployed Worker HTTPS URL for the POS configuration.
 
