@@ -15,15 +15,23 @@ function otpCode() {
   return String(a[0] % 1000000).padStart(6, "0");
 }
 async function sendEmail(env, email, code, purpose) {
-  const subject = purpose === "password_reset" ? "Reset your POS password" : "Verify your email address";
-  const action = purpose === "password_reset" ? "reset your password" : "verify your email address";
-  const html = `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#172033"><h2>Small Business POS</h2><p>Use this one-time code to ${action}:</p><div style="font-size:30px;font-weight:700;letter-spacing:8px;padding:18px;background:#f2f5f9;border-radius:8px;text-align:center">${code}</div><p>This code expires in 5 minutes. If you did not request it, ignore this email.</p></div>`;
-  const response = await fetch("https://api.resend.com/emails", {
+  const response = await fetch(env.GOOGLE_APPS_SCRIPT_URL, {
     method: "POST",
-    headers: { "authorization": `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
-    body: JSON.stringify({ from: env.FROM_EMAIL, to: [email], subject, html })
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      action: "send",
+      email,
+      purpose,
+      apiKey: env.GOOGLE_APPS_SCRIPT_API_KEY,
+      code
+    }),
+    redirect: "follow"
   });
-  if (!response.ok) throw new Error("Email provider rejected the message");
+  let result = {};
+  try { result = await response.json(); } catch (_) {}
+  if (!response.ok || !result.ok) {
+    throw new Error("Google Apps Script email delivery failed");
+  }
 }
 export default {
   async fetch(request, env) {
@@ -31,7 +39,7 @@ export default {
     if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
     const url = new URL(request.url);
     try {
-      if (!env.RESEND_API_KEY || !env.FROM_EMAIL || !env.RATE_LIMIT_SECRET || !env.OTP_HASH_SECRET || !env.OTP_DB) {
+      if (!env.GOOGLE_APPS_SCRIPT_URL || !env.GOOGLE_APPS_SCRIPT_API_KEY || !env.RATE_LIMIT_SECRET || !env.OTP_HASH_SECRET || !env.OTP_DB) {
         return json({ error: "Email OTP service is not fully configured by its administrator." }, 503);
       }
       const body = await request.json();
@@ -73,7 +81,7 @@ export default {
       }
       return json({ error: "Not found" }, 404);
     } catch (error) {
-      return json({ error: error && error.message === "Email provider rejected the message" ? "Email could not be sent. Check your sender-domain configuration." : "The authentication service is temporarily unavailable." }, 500);
+      return json({ error: "Email could not be sent. Check the Google Apps Script deployment and its configuration." }, 500);
     }
   }
 };
