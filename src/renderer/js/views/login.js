@@ -34,6 +34,7 @@ Views.login = function renderLogin(root, storeName, onDone) {
     const email = inp('email', { type: 'email', required: true, maxlength: 254, autocomplete: 'email' });
     const password = inp('password', { type: 'password', required: true, minlength: 8, maxlength: 128, autocomplete: 'new-password' });
     const confirm = inp('confirm', { type: 'password', required: true, maxlength: 128, autocomplete: 'new-password' });
+    const otp = inp('otp', { required: true, maxlength: 6, inputmode: 'numeric', placeholder: '6-digit code' });
     const reveal = h('button', { class: 'password-toggle', type: 'button', onclick: () => { const show = password.type === 'password'; password.type = show ? 'text' : 'password'; reveal.textContent = show ? 'Hide' : 'Show'; } }, 'Show');
     const pw = h('div', { class: 'password-wrap' }, password, reveal);
     const btn = h('button', { class: 'btn primary lg', type: 'submit', style: { width: '100%' } }, 'Verify email & create account');
@@ -95,7 +96,6 @@ Views.login = function renderLogin(root, storeName, onDone) {
     const otp = inp('otp', { required: true, maxlength: 6, inputmode: 'numeric' });
     const password = inp('password', { type: 'password', required: true, minlength: 8, maxlength: 128 });
     const confirm = inp('confirm', { type: 'password', required: true, maxlength: 128 });
-    const otp = inp('otp', { required: true, maxlength: 6, inputmode: 'numeric', placeholder: '6-digit code' });
     const send = h('button', { class: 'btn sm', type: 'button', onclick: async () => {
       err.textContent = '';
       try { await busy(send, async () => { await api('auth:otp:send', { email: email.value.trim(), purpose: 'password_reset' }); toast('Password reset code sent.', 'ok'); }); }
