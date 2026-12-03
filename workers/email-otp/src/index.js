@@ -31,6 +31,9 @@ export default {
     if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
     const url = new URL(request.url);
     try {
+      if (!env.RESEND_API_KEY || !env.FROM_EMAIL || !env.RATE_LIMIT_SECRET || !env.OTP_HASH_SECRET || !env.OTP_DB) {
+        return json({ error: "Email OTP service is not fully configured by its administrator." }, 503);
+      }
       const body = await request.json();
       const email = String(body.email || "").trim().toLowerCase();
       const purpose = String(body.purpose || "");
