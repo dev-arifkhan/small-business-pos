@@ -93,7 +93,7 @@ function checkout(input, user) {
     // Two identical submissions racing: the unique token index rejects the second; return the first.
     if (e && String(e.code).startsWith('SQLITE_CONSTRAINT') && /client_token/.test(e.message)) {
       const again = d.prepare('SELECT id FROM sales WHERE client_token=?').get(token);
-      if (again) return { sale: getSale(again.id), duplicate: true };
+      if (again) return { sale: redactSale(getSale(again.id), user), duplicate: true };
     }
     throw e;
   }
