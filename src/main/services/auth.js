@@ -159,6 +159,19 @@ function recoverPasswordByEmail(email, nextPassword) {
   return true;
 }
 
+function registerCashier(data) {
+  const d = data || {};
+  const email = V.str(d.email, 'Email address', { required: true, max: 254 }).toLowerCase();
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) throw new AppError('Enter a valid email address.');
+  const display = V.str(d.display_name, 'Full name', { required: true, max: 100 });
+  const password = checkPassword(d.password);
+  if (db.get().prepare('SELECT 1 FROM users WHERE username=? COLLATE NOCASE OR email=? COLLATE NOCASE').get(email, email)) throw new AppError('An account already exists for this email address.');
+  const id = db.get().prepare("INSERT INTO users(username,email,display_name,password_hash,role,active,created_at) VALUES (?,?,?,?, 'cashier',1,?)")
+    .run(email, email, display, hashPassword(password), new Date().toISOString()).lastInsertRowid;
+  Audit.log({ username: email }, 'auth.cashier_registered', 'Cashier self-registration');
+  return publicUser(db.get().prepare('SELECT * FROM users WHERE id=?').get(Number(id)));
+}
+
 function login(username, password) {
   const fail = () => new AppError('Invalid username or password.', 'LOGIN_FAILED');
   if (typeof username !== 'string' || typeof password !== 'string' || !username || password.length > 128) throw fail();
@@ -241,4 +254,4 @@ function resetPassword(id, newPassword, actor) {
   Audit.log(actor, 'user.reset_password', u.username);
 }
 
-module.exports = { needsSetup, completeSetup, login, linkEmail, recoverPasswordByEmail, changePassword, recoverPassword, rotateRecoveryCode, listUsers, saveUser, resetPassword };
+module.exports = { needsSetup, completeSetup, registerCashier, login, linkEmail, recoverPasswordByEmail, changePassword, recoverPassword, rotateRecoveryCode, listUsers, saveUser, resetPassword };
