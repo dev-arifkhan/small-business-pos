@@ -5,7 +5,12 @@ async function digest(value) {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
-async function otpDigest(env, code) {\n  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.OTP_HASH_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);\n  const bytes = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(code));\n  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');\n}\nfunction otpCode() {
+async function otpDigest(env, code) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.OTP_HASH_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const bytes = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(code));
+  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+function otpCode() {
   const a = new Uint32Array(1); crypto.getRandomValues(a);
   return String(a[0] % 1000000).padStart(6, "0");
 }
@@ -38,7 +43,8 @@ export default {
         const limit = await env.OTP_DB.prepare("INSERT INTO otp_ip_limits(ip_hash,day_key,send_count) VALUES(?,?,1) ON CONFLICT(ip_hash) DO UPDATE SET day_key=excluded.day_key,send_count=CASE WHEN otp_ip_limits.day_key=excluded.day_key THEN otp_ip_limits.send_count+1 ELSE 1 END RETURNING send_count")
           .bind(ipHash, day).first();
         if (limit && limit.send_count > 50) return json({ error: "Daily verification email limit reached for this network. Try again tomorrow." }, 429);
-        await env.OTP_DB.prepare('DELETE FROM email_otps WHERE expires_at < ?').bind(now).run();\n        const old = await env.OTP_DB.prepare("SELECT last_sent_at FROM email_otps WHERE email=? AND purpose=?").bind(email, purpose).first();
+        await env.OTP_DB.prepare('DELETE FROM email_otps WHERE expires_at < ?').bind(now).run();
+        const old = await env.OTP_DB.prepare("SELECT last_sent_at FROM email_otps WHERE email=? AND purpose=?").bind(email, purpose).first();
         if (old && now - old.last_sent_at < 60000) return json({ error: "Please wait before requesting another code." }, 429);
         const code = otpCode();
         await sendEmail(env, email, code, purpose);
