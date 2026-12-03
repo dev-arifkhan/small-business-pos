@@ -353,6 +353,17 @@ test('owner recovery code is hashed, single-use, rotates after recovery, and res
 });
 
 
+
+test('verified email can be linked to an existing owner and used for password recovery', () => {
+  Auth.saveUser({ username: 'email-owner', display_name: 'Email Owner', role: 'owner', active: true, password: 'temp-pass-123' }, owner);
+  const linked = Auth.linkEmail('email-owner', 'temp-pass-123', 'email-owner@example.com', '9876543210');
+  assert.equal(linked.email, 'email-owner@example.com');
+  assert.equal(Auth.login('email-owner@example.com', 'temp-pass-123').role, 'owner');
+  Auth.recoverPasswordByEmail('email-owner@example.com', 'email-reset-pass-123');
+  assert.equal(Auth.login('email-owner@example.com', 'email-reset-pass-123').role, 'owner');
+});
+
+
 test('recovery attempts are throttled and inactive owners cannot recover', () => {
   Auth.saveUser({ username: 'recovery-owner', display_name: 'Recovery Owner', role: 'owner', active: true, password: 'temp-pass-123' }, owner);
   const temp = Auth.login('recovery-owner', 'temp-pass-123');
