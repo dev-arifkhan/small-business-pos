@@ -1,26 +1,66 @@
 'use strict';
 Views.login = function renderLogin(root, storeName, onDone) {
   function card(title, subtitle, body) {
-    root.replaceChildren(h('div', { class: 'center-page' }, h('div', { class: 'card auth-card' },
-      h('h1', null, storeName || 'Small Business POS'), h('h2', null, title),
-      subtitle ? h('p', { class: 'muted' }, subtitle) : null, body)));
+    root.replaceChildren(h('div', { class: 'center-page auth-page' }, h('section', { class: 'auth-brand' },
+      h('div', { class: 'auth-mark' }, 'KM'), h('div', { class: 'auth-eyebrow' }, 'RETAIL OPERATIONS'),
+      h('h1', null, storeName || 'Small Business POS'), h('p', null, 'A clearer view of your business. Faster checkout, smarter inventory, and secure operations in one place.'),
+      h('div', { class: 'auth-brand-foot' }, 'Secure local-first point of sale')),
+      h('div', { class: 'card auth-card' }, h('div', { class: 'auth-kicker' }, 'ACCOUNT ACCESS'), h('h2', null, title),
+      subtitle ? h('p', { class: 'muted auth-subtitle' }, subtitle) : null, body))));
   }
   function drawSignIn() {
     const err = h('div', { class: 'form-error' });
     const user = inp('username', { required: true, autofocus: true, maxlength: 254, placeholder: 'name@example.com' });
-    const pass = inp('password', { type: 'password', required: true, maxlength: 128 });
+    const pass = inp('password', { type: 'password', required: true, maxlength: 128, autocomplete: 'current-password' });
+    const reveal = h('button', { class: 'password-toggle', type: 'button', 'aria-label': 'Show password', onclick: () => { const show = pass.type === 'password'; pass.type = show ? 'text' : 'password'; reveal.textContent = show ? 'Hide' : 'Show'; reveal.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); } }, 'Show');
+    const passWrap = h('div', { class: 'password-wrap' }, pass, reveal);
     const btn = h('button', { class: 'btn primary lg', type: 'submit', style: { width: '100%' } }, 'Sign in');
     const form = h('form', { novalidate: true, onsubmit: async (e) => {
       e.preventDefault(); err.textContent = '';
       if (!user.value.trim() || !pass.value) { err.textContent = 'Enter your email address and password.'; return; }
       try { await busy(btn, async () => { const r = await api('auth:login', { username: user.value.trim(), password: pass.value }); pass.value = ''; onDone(r); }); }
       catch (ex) { err.textContent = ex.message; pass.value = ''; pass.focus(); }
-    } }, field('Email address / existing username', user), field('Password', pass), err, btn,
+    } }, field('Email address / existing username', user), field('Password', passWrap), err, btn,
+      h('div', { class: 'auth-signup-link' }, h('span', { class: 'muted' }, 'New to this store?'), h('button', { class: 'text-button', type: 'button', onclick: drawSignup }, 'Create a staff account')),
       h('button', { class: 'btn sm', type: 'button', style: { width: '100%', marginTop: '8px' }, onclick: drawEmailRecovery }, 'Forgot password? Reset by email OTP'),
       h('button', { class: 'btn sm', type: 'button', style: { width: '100%', marginTop: '6px' }, onclick: drawRecovery }, 'Use offline recovery code'),
       h('button', { class: 'btn sm', type: 'button', style: { width: '100%', marginTop: '6px' }, onclick: drawLinkEmail }, 'Link email to my existing account'));
     card('Sign in', 'Use your verified email address and password.', form);
     user.focus();
+  }
+  function drawSignup() {
+    const err = h('div', { class: 'form-error' });
+    const name = inp('display_name', { required: true, maxlength: 100, autocomplete: 'name' });
+    const email = inp('email', { type: 'email', required: true, maxlength: 254, autocomplete: 'email' });
+    const password = inp('password', { type: 'password', required: true, minlength: 8, maxlength: 128, autocomplete: 'new-password' });
+    const confirm = inp('confirm', { type: 'password', required: true, maxlength: 128, autocomplete: 'new-password' });
+    const reveal = h('button', { class: 'password-toggle', type: 'button', onclick: () => { const show = password.type === 'password'; password.type = show ? 'text' : 'password'; reveal.textContent = show ? 'Hide' : 'Show'; } }, 'Show');
+    const pw = h('div', { class: 'password-wrap' }, password, reveal);
+    const btn = h('button', { class: 'btn primary lg', type: 'submit', style: { width: '100%' } }, 'Verify email & create account');
+    const form = h('form', { novalidate: true, onsubmit: async (e) => {
+      e.preventDefault(); err.textContent = '';
+      if (password.value.length < 8) { err.textContent = 'Password must be at least 8 characters.'; return; }
+      if (password.value !== confirm.value) { err.textContent = 'Passwords do not match.'; return; }
+      try {
+        await busy(btn, async () => {
+          const address = email.value.trim().toLowerCase();
+          await api('auth:otp:verify', { email: address, purpose: 'signup', code: otp.value.trim() });
+          const r = await api('auth:register', { display_name: name.value.trim(), email: address, password: password.value });
+          password.value = confirm.value = '';
+          onDone({ user: r, settings: await api('settings:public') });
+        });
+      } catch (ex) { err.textContent = ex.message; }
+    } }, field('Full name', name), field('Business', inp('business', { value: storeName || 'Your store', disabled: true })),
+      field('Email address', email),
+      field('Verification code', h('div', { class: 'row' }, h('div', { class: 'grow' }, otp), h('button', { class: 'btn', type: 'button', onclick: async (e) => {
+        err.textContent = '';
+        try { await busy(e.currentTarget, async () => { await api('auth:otp:send', { email: email.value.trim(), purpose: 'signup' }); toast('Verification code sent.', 'ok'); }); }
+        catch (ex) { err.textContent = ex.message; }
+      } }, 'Send code'))),
+      field('Password', pw, 'At least 8 characters'), field('Confirm password', confirm), err, btn,
+      h('div', { class: 'auth-signup-link' }, h('span', { class: 'muted' }, 'Already have an account?'), h('button', { class: 'text-button', type: 'button', onclick: drawSignIn }, 'Sign in')));
+    card('Create your account', 'Create a cashier account for the existing business. Owners manage staff permissions.', form);
+    name.focus();
   }
   function drawLinkEmail() {
     const err = h('div', { class: 'form-error' });
@@ -55,6 +95,7 @@ Views.login = function renderLogin(root, storeName, onDone) {
     const otp = inp('otp', { required: true, maxlength: 6, inputmode: 'numeric' });
     const password = inp('password', { type: 'password', required: true, minlength: 8, maxlength: 128 });
     const confirm = inp('confirm', { type: 'password', required: true, maxlength: 128 });
+    const otp = inp('otp', { required: true, maxlength: 6, inputmode: 'numeric', placeholder: '6-digit code' });
     const send = h('button', { class: 'btn sm', type: 'button', onclick: async () => {
       err.textContent = '';
       try { await busy(send, async () => { await api('auth:otp:send', { email: email.value.trim(), purpose: 'password_reset' }); toast('Password reset code sent.', 'ok'); }); }
