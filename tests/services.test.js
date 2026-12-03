@@ -354,6 +354,13 @@ test('owner recovery code is hashed, single-use, rotates after recovery, and res
 
 
 
+test('email OTP service uses the configured deployed HTTPS endpoint by default', () => {
+  const EmailOtp = require('../src/main/services/emailOtp');
+  assert.equal(EmailOtp.baseUrl(), 'https://small-business-pos-email-otp.arifkhan-pos.workers.dev');
+  assert.equal(EmailOtp.baseUrl('https://example.workers.dev/'), 'https://example.workers.dev');
+  assert.throws(() => EmailOtp.baseUrl('http://example.workers.dev'), /HTTPS/);
+});
+
 test('verified email can be linked to an existing owner and used for password recovery', () => {
   Auth.saveUser({ username: 'email-owner', display_name: 'Email Owner', role: 'owner', active: true, password: 'temp-pass-123' }, owner);
   const linked = Auth.linkEmail('email-owner', 'temp-pass-123', 'email-owner@example.com', '9876543210');
