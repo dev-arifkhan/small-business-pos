@@ -1,31 +1,34 @@
-# Email OTP service (Cloudflare Workers + D1 + Resend)
+# Email OTP service (Cloudflare Workers + Google Apps Script + Gmail)
 
-This service keeps the Resend API key off the Electron client. The desktop app must call this HTTPS service; never embed the Resend key in the POS installer or renderer.
+The Electron app calls this HTTPS Worker. The Worker forwards OTP send/verify requests to your Google Apps Script web app. Google Apps Script sends mail through your Gmail account and stores OTP state and rate limits in Script Properties. The Apps Script API key is stored only as a Cloudflare Worker secret; never bundle it in the POS app or commit it to GitHub.
 
 ## Required manual setup
 
-1. Create a Resend account and verify a domain you control. Configure the DNS records Resend asks for.
-2. In Cloudflare, create a Worker named `small-business-pos-email-otp`.
-3. From the `workers/email-otp` folder, run `npx wrangler login`.
-4. Create the D1 database with `npx wrangler d1 create small-business-pos-otp`; copy the returned database ID.
-5. Copy `wrangler.toml.example` to `wrangler.toml`, then replace `database_id` with the actual D1 ID.
-6. Run `npx wrangler d1 execute small-business-pos-otp --remote --file=./schema.sql` to create the OTP and rate-limit tables.
-7. Set Worker secrets/variables:
-   - Secret `RESEND_API_KEY`: your Resend API key
-   - Variable `FROM_EMAIL`: a sender address on your verified domain, e.g. `Small Business POS <verify@yourdomain.com>`
-   - Secret `RATE_LIMIT_SECRET`: a long random secret used to hash network identifiers for daily throttling
-   - Secret `OTP_HASH_SECRET`: a separate long random secret used to HMAC OTPs before storing them
-8. Set each secret when prompted: `npx wrangler secret put RESEND_API_KEY`, `npx wrangler secret put RATE_LIMIT_SECRET`, `npx wrangler secret put OTP_HASH_SECRET`, and `npx wrangler secret put FROM_EMAIL`.
-9. Deploy the Worker with `npx wrangler deploy`.
-10. Copy the deployed Worker HTTPS URL for the POS configuration.
+1. Create and initialize the Google Apps Script project using the instructions in this guide. Run `initializeOtpService` once and keep the generated `API_KEY` private.
+2. Deploy the Apps Script as a Web app:
+   - Execute as: **Me**
+   - Who has access: **Anyone**
+   - Copy the Web app URL ending in `/exec`.
+3. Install Node.js on your computer if it is not already installed.
+4. Open a terminal in this `workers/email-otp` folder.
+5. Run `npm install -g wrangler` (or use `npx wrangler` in the commands below).
+6. Run `npx wrangler login` and authorize your Cloudflare account.
+7. Copy `wrangler.toml.example` to `wrangler.toml`.
+8. Add the two secrets to the Worker:
+   - `npx wrangler secret put GOOGLE_APPS_SCRIPT_URL` — paste the Apps Script Web app URL ending in `/exec`.
+   - `npx wrangler secret put GOOGLE_APPS_SCRIPT_API_KEY` — paste the API key printed by `initializeOtpService`.
+9. Deploy with `npx wrangler deploy`.
+10. Copy the Worker HTTPS URL and enter it in the POS email OTP service URL setting during setup or existing-account email linking.
 
 ## API
 
 - `POST /otp/send`: JSON `{ "email": "user@example.com", "purpose": "signup" }`
 - `POST /otp/verify`: JSON `{ "email": "user@example.com", "purpose": "signup", "code": "123456" }`
 
-Supported purposes: `signup`, `link`, `password_reset`. Codes expire after 5 minutes, are single-use, and are limited to five verification attempts. A resend is blocked for 60 seconds per email and purpose.
+Supported purposes: `signup`, `link`, `password_reset`. OTP expiry, single-use verification, attempt limits, resend cooldown and daily email limits are enforced by the Apps Script.
 
-## Free-tier note
+## Quotas and security
 
-Cloudflare and Resend free allowances can change. Check both providers' current limits before production use. This project targets low-volume use (about 30 emails/day), but delivery is not guaranteed and provider anti-abuse limits still apply.
+The Apps Script in this project is configured for up to 30 sends per day globally and 5 sends per email per day, subject to Google's actual MailApp daily recipient quota and any other usage on the Gmail account. Google can change quotas and may impose abuse protections. Do not treat this as a guaranteed delivery service or a high-volume production identity provider.
+
+The Worker URL is public by design. Its Apps Script API key is kept server-side as a Worker secret. Keep the Apps Script project private and do not share the API key.
