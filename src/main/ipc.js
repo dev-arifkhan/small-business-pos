@@ -27,7 +27,7 @@ let current = null;          // the logged-in user (single window application)
 let mainWindow = null;
 let log = () => {};
 let pendingAuthApiUrl = '';
-const verifiedOtps = new Set();
+const verifiedOtps = new Map();
 
 const PUBLIC = 'public', ANY = 'any', OWNER = 'owner';
 const H = {};
@@ -66,13 +66,13 @@ def('auth:otp:send', PUBLIC, async (p) => {
 def('auth:otp:verify', PUBLIC, async (p) => {
   const apiUrl = EmailOtp.baseUrl(p.apiUrl || pendingAuthApiUrl || Settings.getInternal('auth_api_url'));
   const result = await EmailOtp.verify(apiUrl, p.email, p.purpose, p.code);
-  verifiedOtps.add(`${p.purpose}:${String(p.email || '').trim().toLowerCase()}`);
+  verifiedOtps.set(`${p.purpose}:${String(p.email || '').trim().toLowerCase()}`, Date.now() + 5 * 60 * 1000);
   pendingAuthApiUrl = apiUrl;
   return result;
 });
 def('setup:complete', PUBLIC, (p) => {
   const emailKey = `signup:${String(p.owner_email || '').trim().toLowerCase()}`;
-  if (!verifiedOtps.has(emailKey)) throw new AppError('Verify the owner email address before completing setup.', 'EMAIL_NOT_VERIFIED');
+  if (!(verifiedOtps.get(emailKey) > Date.now())) { verifiedOtps.delete(emailKey); throw new AppError('Verify the owner email address before completing setup.', 'EMAIL_NOT_VERIFIED'); }
   verifiedOtps.delete(emailKey);
   if (pendingAuthApiUrl) Settings.setInternal('auth_api_url', pendingAuthApiUrl);
   const result = Auth.completeSetup(p);
@@ -84,7 +84,7 @@ def('auth:recover', PUBLIC, (p) => Auth.recoverPassword(p && p.username, p && p.
 def('auth:linkEmail', PUBLIC, (p) => {
   const email = String(p && p.email || '').trim().toLowerCase();
   const key = `link:${email}`;
-  if (!verifiedOtps.has(key)) throw new AppError('Verify this email address before linking it to your account.', 'EMAIL_NOT_VERIFIED');
+  if (!(verifiedOtps.get(key) > Date.now())) { verifiedOtps.delete(key); throw new AppError('Verify this email address before linking it to your account.', 'EMAIL_NOT_VERIFIED'); }
   verifiedOtps.delete(key);
   if (p.apiUrl) Settings.setInternal('auth_api_url', EmailOtp.baseUrl(p.apiUrl));
   else if (pendingAuthApiUrl) Settings.setInternal('auth_api_url', pendingAuthApiUrl);
@@ -93,7 +93,7 @@ def('auth:linkEmail', PUBLIC, (p) => {
 def('auth:emailReset', PUBLIC, (p) => {
   const email = String(p && p.email || '').trim().toLowerCase();
   const key = `password_reset:${email}`;
-  if (!verifiedOtps.has(key)) throw new AppError('Verify this email address before resetting the password.', 'EMAIL_NOT_VERIFIED');
+  if (!(verifiedOtps.get(key) > Date.now())) { verifiedOtps.delete(key); throw new AppError('Verify this email address before resetting the password.', 'EMAIL_NOT_VERIFIED'); }
   verifiedOtps.delete(key);
   return Auth.recoverPasswordByEmail(email, p.password);
 });
