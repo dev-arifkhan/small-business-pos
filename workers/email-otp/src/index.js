@@ -61,7 +61,8 @@ export default {
           await env.OTP_DB.prepare("UPDATE email_otps SET attempts=attempts+1 WHERE email=? AND purpose=?").bind(email, purpose).run();
           return json({ error: "Incorrect verification code." }, 400);
         }
-        await env.OTP_DB.prepare("DELETE FROM email_otps WHERE email=? AND purpose=?").bind(email, purpose).run();
+        const consumed = await env.OTP_DB.prepare("DELETE FROM email_otps WHERE email=? AND purpose=? AND code_hash=?").bind(email, purpose, row.code_hash).run();
+        if (!consumed.meta || consumed.meta.changes !== 1) return json({ error: "This code has already been used. Request a new code." }, 400);
         return json({ ok: true, verified: true });
       }
       return json({ error: "Not found" }, 404);
