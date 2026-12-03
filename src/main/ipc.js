@@ -68,6 +68,7 @@ def('auth:otp:verify', PUBLIC, async (p) => {
   const result = await EmailOtp.verify(apiUrl, p.email, p.purpose, p.code);
   verifiedOtps.set(`${p.purpose}:${String(p.email || '').trim().toLowerCase()}`, Date.now() + 5 * 60 * 1000);
   pendingAuthApiUrl = apiUrl;
+  if (p.purpose === 'password_reset') Settings.setInternal('auth_api_url', apiUrl);
   return result;
 });
 def('setup:complete', PUBLIC, (p) => {

@@ -54,25 +54,27 @@ Views.login = function renderLogin(root, storeName, onDone) {
   function drawEmailRecovery() {
     const err = h('div', { class: 'form-error' });
     const email = inp('email', { type: 'email', required: true, maxlength: 254, autofocus: true });
+    const apiUrl = inp('apiUrl', { required: true, maxlength: 300, placeholder: 'https://your-worker.workers.dev' });
     const otp = inp('otp', { required: true, maxlength: 6, inputmode: 'numeric' });
     const password = inp('password', { type: 'password', required: true, minlength: 8, maxlength: 128 });
     const confirm = inp('confirm', { type: 'password', required: true, maxlength: 128 });
     const send = h('button', { class: 'btn sm', type: 'button', onclick: async () => {
       err.textContent = '';
-      try { await busy(send, async () => { await api('auth:otp:send', { email: email.value.trim(), purpose: 'password_reset' }); toast('Password reset code sent.', 'ok'); }); }
+      try { await busy(send, async () => { await api('auth:otp:send', { apiUrl: apiUrl.value.trim(), email: email.value.trim(), purpose: 'password_reset' }); toast('Password reset code sent.', 'ok'); }); }
       catch (ex) { err.textContent = ex.message; }
     } }, 'Send OTP');
     const verifyReset = h('button', { class: 'btn primary', type: 'button', style: { width: '100%' }, onclick: async () => {
       err.textContent = '';
       if (password.value !== confirm.value) { err.textContent = 'The new passwords do not match.'; return; }
       try { await busy(verifyReset, async () => {
-        await api('auth:otp:verify', { email: email.value.trim(), purpose: 'password_reset', code: otp.value.trim() });
+        await api('auth:otp:verify', { apiUrl: apiUrl.value.trim(), email: email.value.trim(), purpose: 'password_reset', code: otp.value.trim() });
         await api('auth:emailReset', { email: email.value.trim(), password: password.value });
         card('Password reset complete', 'Your password has been changed. You can now sign in with your email and new password.', h('button', { class: 'btn primary', style: { width: '100%' }, onclick: drawSignIn }, 'Back to sign in'));
       }); } catch (ex) { err.textContent = ex.message; }
     } }, 'Verify OTP & reset password');
     const form = h('form', { novalidate: true, onsubmit: (e) => e.preventDefault() },
-      field('Verified account email', email), field('Verification code', h('div', { class: 'row' }, h('div', { class: 'grow' }, otp), send)),
+      field('Verified account email', email), field('Email OTP service HTTPS URL', apiUrl, 'Use your deployed Cloudflare Worker URL.'),
+      field('Verification code', h('div', { class: 'row' }, h('div', { class: 'grow' }, otp), send)),
       field('New password', password, 'At least 8 characters'), field('Confirm new password', confirm), err, verifyReset,
       h('button', { class: 'btn sm', type: 'button', style: { width: '100%', marginTop: '8px' }, onclick: drawSignIn }, 'Back to sign in'));
     card('Reset password using email OTP', 'The email must already be linked to your owner account.', form);
