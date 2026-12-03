@@ -32,7 +32,7 @@ function genericRecoveryError() {
   return new AppError('Unable to recover the account. Check the details and try again.', 'RECOVERY_FAILED');
 }
 
-const publicUser = (u) => ({ id: u.id, username: u.username, display_name: u.display_name, role: u.role });
+const publicUser = (u) => ({ id: u.id, username: u.username, email: u.email || '', mobile: u.mobile || '', display_name: u.display_name, role: u.role });
 
 function checkPassword(pw, name = 'Password') {
   if (typeof pw !== 'string') throw new AppError(`${name} is required.`);
@@ -42,9 +42,10 @@ function checkPassword(pw, name = 'Password') {
 }
 
 function checkUsername(u) {
-  const s = V.str(u, 'Username', { required: true, min: 3, max: 30 });
-  if (!/^[A-Za-z0-9._-]+$/.test(s)) throw new AppError('Username may only contain letters, digits, dot, dash and underscore.');
-  return s;
+  const value = V.str(u, 'Username', { required: true, min: 3, max: 254 });
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return value.toLowerCase();
+  if (value.length > 30 || !/^[A-Za-z0-9._-]+$/.test(value)) throw new AppError('Enter a valid email address or a username using letters, digits, dot, dash and underscore.');
+  return value;
 }
 
 function needsSetup() {
@@ -55,7 +56,10 @@ function needsSetup() {
 function completeSetup(data) {
   if (!needsSetup()) throw new AppError('Setup has already been completed.', 'FORBIDDEN');
   const d = data || {};
-  const username = checkUsername(d.username);
+  const email = d.owner_email ? V.str(d.owner_email, 'Email address', { required: true, max: 254 }).toLowerCase() : '';
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError('Enter a valid email address.');
+  const mobile = d.owner_mobile ? V.str(d.owner_mobile, 'Mobile number', { required: true, min: 7, max: 20 }) : '';
+  const username = checkUsername(email || d.username);
   const display = V.str(d.owner_name, 'Owner name', { required: true, max: 100 });
   const password = checkPassword(d.password);
   if (d.password !== d.password2) throw new AppError('Passwords do not match.');
@@ -71,18 +75,16 @@ function completeSetup(data) {
   database.transaction(() => {
     for (const [k, v] of Object.entries(clean)) Settings.setInternal(k, v);
     if (logo) Settings.setLogo(logo, null);
-    const info = database.prepare('INSERT INTO users(username,display_name,password_hash,role,created_at) VALUES (?,?,?,?,?)')
-      .run(username, display, hash, 'owner', new Date().toISOString());
+    const info = database.prepare('INSERT INTO users(username,display_name,password_hash,role,created_at,email,mobile) VALUES (?,?,?,?,?,?,?)')
+      .run(username, display, hash, 'owner', new Date().toISOString(), email || null, mobile || null);
     recoveryCode = makeRecoveryCode();
     database.prepare('INSERT INTO recovery_credentials(user_id,code_hash,created_at) VALUES (?,?,?)')
       .run(Number(info.lastInsertRowid), recoveryHash(recoveryCode), new Date().toISOString());
     Settings.setInternal('setup_complete', '1');
-    // Recovery code is returned once after the transaction; only its hash is stored.
   })();
   Audit.log({ username }, 'setup.complete', 'Store set up');
   return { ...login(username, password), recoveryCode };
 }
-
 
 function rotateRecoveryCode(userId, currentPassword) {
   const d = db.get();
@@ -130,6 +132,31 @@ function recoverPassword(username, code, nextPassword) {
   if (!tx()) throw genericRecoveryError();
   Audit.log(u, 'auth.password_recovered', null);
   return { recoveryCode: replacement };
+}
+
+function linkEmail(username, password, email, mobile) {
+  const d = db.get();
+  const u = d.prepare("SELECT * FROM users WHERE username=? AND role='owner' AND active=1").get(String(username || '').trim());
+  if (!u || !verifyPassword(String(password || ''), u.password_hash)) throw new AppError('Current username or password is incorrect.');
+  const address = String(email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) || address.length > 254) throw new AppError('Enter a valid email address.');
+  const phone = V.str(mobile, 'Mobile number', { required: true, min: 7, max: 20 });
+  if (d.prepare('SELECT 1 FROM users WHERE email=? COLLATE NOCASE AND id<>?').get(address, u.id)) throw new AppError('That email address is already linked to another account.');
+  if (d.prepare('SELECT 1 FROM users WHERE username=? COLLATE NOCASE AND id<>?').get(address, u.id)) throw new AppError('That email address is already used as a username.');
+  d.prepare('UPDATE users SET username=?,email=?,mobile=?,failed_attempts=0,locked_until=0 WHERE id=?').run(address, address, phone, u.id);
+  Audit.log({ ...u, username: address }, 'auth.email_linked', null);
+  return { email: address };
+}
+
+function recoverPasswordByEmail(email, nextPassword) {
+  checkPassword(nextPassword, 'New password');
+  const address = String(email || '').trim().toLowerCase();
+  const d = db.get();
+  const u = d.prepare("SELECT * FROM users WHERE email=? COLLATE NOCASE AND role='owner' AND active=1").get(address);
+  if (!u) throw genericRecoveryError();
+  d.prepare('UPDATE users SET password_hash=?,failed_attempts=0,locked_until=0 WHERE id=?').run(hashPassword(nextPassword), u.id);
+  Audit.log(u, 'auth.password_recovered_email', null);
+  return true;
 }
 
 function login(username, password) {
@@ -214,4 +241,4 @@ function resetPassword(id, newPassword, actor) {
   Audit.log(actor, 'user.reset_password', u.username);
 }
 
-module.exports = { needsSetup, completeSetup, login, changePassword, recoverPassword, rotateRecoveryCode, listUsers, saveUser, resetPassword };
+module.exports = { needsSetup, completeSetup, login, linkEmail, recoverPasswordByEmail, changePassword, recoverPassword, rotateRecoveryCode, listUsers, saveUser, resetPassword };

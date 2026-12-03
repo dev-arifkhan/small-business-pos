@@ -16,6 +16,14 @@ Optional: put `build\icon.ico` (256x256) in the project to brand the installer.
 A wizard collects store name, owner, address, phone, email/GSTIN (optional), logo, currency, invoice prefix/footer, tax,
 then creates the Owner account (no default password exists). Everything is editable later in Settings.
 
+## Email login and recovery
+
+New installations can create the owner account with a verified email address as the login ID. Existing installations keep their current local owner account and use **Link email to my existing account** on the sign-in screen to migrate without deleting POS data. Password recovery supports email OTP after linking, while the existing offline one-time recovery code remains available.
+
+The email OTP sender is a separate Cloudflare Worker under `workers/email-otp`. The Resend API key is stored only as a Cloudflare Worker secret and is never bundled in the Electron app. Follow `workers/email-otp/README.md` to create the Resend sender, Cloudflare D1 database and Worker, then enter the deployed HTTPS Worker URL during first-run setup or existing-account email linking. The Worker uses 6-digit OTPs, 5-minute expiry, single-use verification, five attempts, a 60-second resend cooldown and a daily network-level sending limit.
+
+The app itself remains local-first: user accounts, passwords, products and sales stay in the local SQLite database. Email verification and email password reset require an internet connection. Keep the offline recovery code in a safe place as a fallback.
+
 ## Roles
 * **Owner** – everything: products, prices, offers, inventory, users, reports, settings, backups, voiding sales.
 * **Cashier** – billing, product search, completing sales, viewing/reprinting *their own sales from today*.

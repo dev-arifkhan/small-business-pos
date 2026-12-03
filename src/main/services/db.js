@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const Database = require('better-sqlite3');
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 let db = null;
 let dbFile = null;
 
@@ -143,6 +143,11 @@ CREATE TABLE recovery_credentials (
   locked_until    INTEGER NOT NULL DEFAULT 0,
   created_at      TEXT NOT NULL
 );
+`,
+  3: `
+ALTER TABLE users ADD COLUMN email TEXT;
+ALTER TABLE users ADD COLUMN mobile TEXT;
+CREATE UNIQUE INDEX idx_users_email ON users(email COLLATE NOCASE) WHERE email IS NOT NULL AND email <> '';
 `,
 };
 
