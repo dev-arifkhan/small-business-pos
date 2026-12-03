@@ -14,3 +14,8 @@ CREATE TABLE IF NOT EXISTS otp_ip_limits (
   day_key TEXT NOT NULL,
   send_count INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS otp_global_limits (
+  day_key TEXT PRIMARY KEY,
+  send_count INTEGER NOT NULL DEFAULT 0
+);
