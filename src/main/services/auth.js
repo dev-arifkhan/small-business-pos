@@ -162,7 +162,7 @@ function recoverPasswordByEmail(email, nextPassword) {
 function registerCashier(data) {
   const d = data || {};
   const email = V.str(d.email, 'Email address', { required: true, max: 254 }).toLowerCase();
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) throw new AppError('Enter a valid email address.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError('Enter a valid email address.');
   const display = V.str(d.display_name, 'Full name', { required: true, max: 100 });
   const password = checkPassword(d.password);
   if (db.get().prepare('SELECT 1 FROM users WHERE username=? COLLATE NOCASE OR email=? COLLATE NOCASE').get(email, email)) throw new AppError('An account already exists for this email address.');
