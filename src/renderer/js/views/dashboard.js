@@ -22,7 +22,7 @@ Views.dashboard = {
         h('button', { class: 'btn primary lg', onclick: () => App.navigate('billing') }, '＋ New sale')),
       ...banners,
       h('div', { class: 'stats' },
-        stat('Today’s revenue', money(d.today.total)), stat('Today’s net profit', money(d.today.profit || 0), 'profit-stat'), stat('Transactions today', String(d.today.count)),
+        stat('Today’s revenue', money(d.today.total)), stat('Today’s gross profit', money(d.today.profit || 0), 'profit-stat'), stat('Transactions today', String(d.today.count)),
         stat('Products', `${d.products.active}`, ''), stat('Low-stock items', String(d.lowStock.count), d.lowStock.count ? 'warn' : '')),
       d.today.uncostedLines ? h('div', { class: 'banner info' }, `${d.today.uncostedLines} sold product line(s) have no buying price recorded; their profit is excluded until costs are added.`) : null,
       h('div', { class: 'two' },
