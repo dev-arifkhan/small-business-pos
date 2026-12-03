@@ -8,3 +8,9 @@ CREATE TABLE IF NOT EXISTS email_otps (
   PRIMARY KEY (email, purpose)
 );
 CREATE INDEX IF NOT EXISTS idx_email_otps_expiry ON email_otps(expires_at);
+
+CREATE TABLE IF NOT EXISTS otp_ip_limits (
+  ip_hash TEXT PRIMARY KEY,
+  day_key TEXT NOT NULL,
+  send_count INTEGER NOT NULL DEFAULT 0
+);
