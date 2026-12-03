@@ -86,7 +86,9 @@ def('auth:register', PUBLIC, (p) => {
   const key = `signup:${email}`;
   if (!(verifiedOtps.get(key) > Date.now())) { verifiedOtps.delete(key); throw new AppError('Verify your email address before creating an account.', 'EMAIL_NOT_VERIFIED'); }
   verifiedOtps.delete(key);
-  return Auth.registerCashier(p);
+  Auth.registerCashier(p);
+  current = Auth.login(email, p.password);
+  return current;
 });
 def('auth:recover', PUBLIC, (p) => Auth.recoverPassword(p && p.username, p && p.recoveryCode, p && p.password));
 def('auth:linkEmail', PUBLIC, (p) => {
