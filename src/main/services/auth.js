@@ -56,10 +56,10 @@ function needsSetup() {
 function completeSetup(data) {
   if (!needsSetup()) throw new AppError('Setup has already been completed.', 'FORBIDDEN');
   const d = data || {};
-  const email = V.str(d.owner_email, 'Email address', { required: true, max: 254 }).toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError('Enter a valid email address.');
-  const mobile = V.str(d.owner_mobile, 'Mobile number', { required: true, min: 7, max: 20 });
-  const username = checkUsername(email);
+  const email = d.owner_email ? V.str(d.owner_email, 'Email address', { required: true, max: 254 }).toLowerCase() : '';
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError('Enter a valid email address.');
+  const mobile = d.owner_mobile ? V.str(d.owner_mobile, 'Mobile number', { required: true, min: 7, max: 20 }) : '';
+  const username = checkUsername(email || d.username);
   const display = V.str(d.owner_name, 'Owner name', { required: true, max: 100 });
   const password = checkPassword(d.password);
   if (d.password !== d.password2) throw new AppError('Passwords do not match.');
@@ -76,7 +76,7 @@ function completeSetup(data) {
     for (const [k, v] of Object.entries(clean)) Settings.setInternal(k, v);
     if (logo) Settings.setLogo(logo, null);
     const info = database.prepare('INSERT INTO users(username,display_name,password_hash,role,created_at,email,mobile) VALUES (?,?,?,?,?,?,?)')
-      .run(username, display, hash, 'owner', new Date().toISOString(), email, mobile);
+      .run(username, display, hash, 'owner', new Date().toISOString(), email || null, mobile || null);
     recoveryCode = makeRecoveryCode();
     database.prepare('INSERT INTO recovery_credentials(user_id,code_hash,created_at) VALUES (?,?,?)')
       .run(Number(info.lastInsertRowid), recoveryHash(recoveryCode), new Date().toISOString());
