@@ -54,13 +54,12 @@ Views.setup = function renderSetup(root, onDone) {
     { title: 'Owner account & email verification', render() {
       const email = inp('owner_email', { value: data.owner_email, type: 'email', required: true, maxlength: 254, autofocus: true });
       const mobile = inp('owner_mobile', { value: data.owner_mobile, required: true, maxlength: 20, inputmode: 'tel' });
-      const apiUrl = inp('auth_api_url', { value: data.auth_api_url, required: true, maxlength: 300, placeholder: 'https://your-worker.workers.dev' });
       const otp = inp('otp', { required: true, maxlength: 6, inputmode: 'numeric', placeholder: '6-digit code' });
       const send = h('button', { class: 'btn sm', type: 'button', onclick: async () => {
         err.textContent = '';
         try {
-          data.owner_email = email.value.trim().toLowerCase(); data.auth_api_url = apiUrl.value.trim();
-          await busy(send, async () => { await api('auth:otp:send', { apiUrl: data.auth_api_url, email: data.owner_email, purpose: 'signup' }); toast('Verification code sent. Check your inbox.', 'ok'); });
+          data.owner_email = email.value.trim().toLowerCase();
+          await busy(send, async () => { await api('auth:otp:send', { email: data.owner_email, purpose: 'signup' }); toast('Verification code sent. Check your inbox.', 'ok'); });
         } catch (ex) { err.textContent = ex.message; }
       } }, 'Send OTP');
       const verify = h('button', { class: 'btn sm', type: 'button', onclick: async () => {
@@ -75,7 +74,6 @@ Views.setup = function renderSetup(root, onDone) {
         h('p', { class: 'muted' }, 'This account has full access. Your verified email becomes your login ID.'),
         field('Owner email (login ID)', email, null, true),
         field('Mobile number', mobile, null, true),
-        field('Email OTP service HTTPS URL', apiUrl, 'You will configure this free service using the setup guide in the repository.', true),
         field('Verification code', h('div', { class: 'row' }, h('div', { class: 'grow' }, otp), send, verify)),
         h('div', { class: 'cols c2' },
           field('Password', inp('password', { type: 'password', required: true, minlength: 8, maxlength: 128 }), 'At least 8 characters', true),
@@ -117,7 +115,6 @@ Views.setup = function renderSetup(root, onDone) {
       if (step < steps.length - 1) { step++; draw(); return; }
       need('owner_email', 'Owner email');
       need('owner_mobile', 'Mobile number');
-      need('auth_api_url', 'Email OTP service URL');
       if (!data.emailVerified) throw new Error('Verify your owner email address before finishing setup.');
       data.username = data.owner_email;
       if ((data.password || '').length < 8) throw new Error('Password must be at least 8 characters.');
