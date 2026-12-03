@@ -64,7 +64,7 @@ def('auth:otp:send', PUBLIC, async (p) => {
   return result;
 });
 def('auth:otp:verify', PUBLIC, async (p) => {
-  const apiUrl = EmailOtp.baseUrl(p.apiUrl || pendingAuthApiUrl || Settings.getInternal('auth_api_url'));
+  const apiUrl = EmailOtp.baseUrl(p.apiUrl || pendingAuthApiUrl || Settings.getInternal('auth_api_url') || EmailOtp.DEFAULT_BASE_URL);
   const result = await EmailOtp.verify(apiUrl, p.email, p.purpose, p.code);
   verifiedOtps.set(`${p.purpose}:${String(p.email || '').trim().toLowerCase()}`, Date.now() + 5 * 60 * 1000);
   pendingAuthApiUrl = apiUrl;
