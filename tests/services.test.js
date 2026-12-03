@@ -267,6 +267,24 @@ test('inventory adjust requires a reason and records history', () => {
   assert.equal(h.reason, 'Spoilage'); assert.equal(h.change, -3); assert.equal(h.balance, before - 3);
 });
 
+test('dashboard gross profit includes bill discounts and cashier sale data hides cost', () => {
+  Settings.update({ offers_enabled: false, tax_enabled: false, allow_discount_stacking: false }, owner);
+  const productId = Products.create({
+    name: 'Profit calculation test', code: 'PROFIT-TEST', category: 'Test',
+    price: '100', buying_price: '40', stock: 5, low_stock: 1, active: true,
+  }, owner);
+  const before = Reports.dashboard().today.profit;
+  const result = Sales.checkout({
+    clientToken: 'tok-profit-test-0001',
+    items: [{ productId, qty: 1 }],
+    billDiscount: { type: 'fixed', value: '10' },
+    payment: { method: 'Cash' },
+  }, cashier);
+  assert.equal(result.sale.items[0].cost, undefined);
+  const after = Reports.dashboard().today.profit;
+  assert.equal(after - before, 5000); // 100 selling - 10 bill discount - 40 buying = 50 gross profit
+});
+
 test('dashboard', () => {
   const dsh = Reports.dashboard();
   assert.ok(dsh.today.count >= 3); assert.equal(dsh.products.total, 4);
