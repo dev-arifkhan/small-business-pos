@@ -58,7 +58,7 @@ def('setup:pickLogo', PUBLIC, async () => {
   return { logo: await pickImage() };
 });
 def('auth:otp:send', PUBLIC, async (p) => {
-  const apiUrl = EmailOtp.baseUrl(p.apiUrl || Settings.getInternal('auth_api_url'));
+  const apiUrl = EmailOtp.baseUrl(p.apiUrl || Settings.getInternal('auth_api_url') || EmailOtp.DEFAULT_BASE_URL);
   const result = await EmailOtp.send(apiUrl, p.email, p.purpose);
   pendingAuthApiUrl = apiUrl;
   return result;
@@ -87,8 +87,7 @@ def('auth:linkEmail', PUBLIC, (p) => {
   const key = `link:${email}`;
   if (!(verifiedOtps.get(key) > Date.now())) { verifiedOtps.delete(key); throw new AppError('Verify this email address before linking it to your account.', 'EMAIL_NOT_VERIFIED'); }
   verifiedOtps.delete(key);
-  if (p.apiUrl) Settings.setInternal('auth_api_url', EmailOtp.baseUrl(p.apiUrl));
-  else if (pendingAuthApiUrl) Settings.setInternal('auth_api_url', pendingAuthApiUrl);
+  Settings.setInternal('auth_api_url', pendingAuthApiUrl || EmailOtp.DEFAULT_BASE_URL);
   return Auth.linkEmail(p.username, p.password, email, p.mobile);
 });
 def('auth:emailReset', PUBLIC, (p) => {
