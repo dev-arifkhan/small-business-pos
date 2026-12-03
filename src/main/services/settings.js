@@ -55,7 +55,7 @@ const DEFS = {
 };
 
 // Internal keys (never writable through settings:update).
-const INTERNAL = { setup_complete: '0', invoice_next: '1', logo: '', backup_dir: '', last_auto_backup: '', last_backup_error: '' };
+const INTERNAL = { setup_complete: '0', invoice_next: '1', logo: '', backup_dir: '', last_auto_backup: '', last_backup_error: '', auth_api_url: '' };
 
 const PUBLIC_KEYS = ['store_name', 'currency_code', 'currency_symbol', 'tax_enabled', 'tax_name', 'tax_rate_bp',
   'tax_inclusive', 'allow_negative_stock', 'offers_enabled', 'auto_print', 'idle_logout_min', 'receipt_width'];
