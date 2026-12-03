@@ -42,9 +42,10 @@ function checkPassword(pw, name = 'Password') {
 }
 
 function checkUsername(u) {
-  const s = V.str(u, 'Username', { required: true, min: 3, max: 30 });
-  if (!/^[A-Za-z0-9._-]+$/.test(s)) throw new AppError('Username may only contain letters, digits, dot, dash and underscore.');
-  return s;
+  const value = V.str(u, 'Username', { required: true, min: 3, max: 254 });
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return value.toLowerCase();
+  if (value.length > 30 || !/^[A-Za-z0-9._-]+$/.test(value)) throw new AppError('Enter a valid email address or a username using letters, digits, dot, dash and underscore.');
+  return value;
 }
 
 function needsSetup() {
@@ -55,7 +56,10 @@ function needsSetup() {
 function completeSetup(data) {
   if (!needsSetup()) throw new AppError('Setup has already been completed.', 'FORBIDDEN');
   const d = data || {};
-  const username = checkUsername(d.username);
+  const email = V.str(d.owner_email, 'Email address', { required: true, max: 254 }).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError('Enter a valid email address.');
+  const mobile = V.str(d.owner_mobile, 'Mobile number', { required: true, min: 7, max: 20 });
+  const username = checkUsername(email);
   const display = V.str(d.owner_name, 'Owner name', { required: true, max: 100 });
   const password = checkPassword(d.password);
   if (d.password !== d.password2) throw new AppError('Passwords do not match.');
@@ -71,18 +75,16 @@ function completeSetup(data) {
   database.transaction(() => {
     for (const [k, v] of Object.entries(clean)) Settings.setInternal(k, v);
     if (logo) Settings.setLogo(logo, null);
-    const info = database.prepare('INSERT INTO users(username,display_name,password_hash,role,created_at) VALUES (?,?,?,?,?)')
-      .run(username, display, hash, 'owner', new Date().toISOString());
+    const info = database.prepare('INSERT INTO users(username,display_name,password_hash,role,created_at,email,mobile) VALUES (?,?,?,?,?,?,?)')
+      .run(username, display, hash, 'owner', new Date().toISOString(), email, mobile);
     recoveryCode = makeRecoveryCode();
     database.prepare('INSERT INTO recovery_credentials(user_id,code_hash,created_at) VALUES (?,?,?)')
       .run(Number(info.lastInsertRowid), recoveryHash(recoveryCode), new Date().toISOString());
     Settings.setInternal('setup_complete', '1');
-    // Recovery code is returned once after the transaction; only its hash is stored.
   })();
   Audit.log({ username }, 'setup.complete', 'Store set up');
   return { ...login(username, password), recoveryCode };
 }
-
 
 function rotateRecoveryCode(userId, currentPassword) {
   const d = db.get();
@@ -132,7 +134,32 @@ function recoverPassword(username, code, nextPassword) {
   return { recoveryCode: replacement };
 }
 
-function linkEmail(username, password, email, mobile) {\n  const d = db.get();\n  const u = d.prepare('SELECT * FROM users WHERE username=? AND role=\\'owner\\' AND active=1').get(String(username || '').trim());\n  if (!u || !verifyPassword(String(password || ''), u.password_hash)) throw new AppError('Current username or password is incorrect.');\n  const address = String(email || '').trim().toLowerCase();\n  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(address) || address.length > 254) throw new AppError('Enter a valid email address.');\n  const phone = V.str(mobile, 'Mobile number', { required: true, min: 7, max: 20 });\n  if (d.prepare('SELECT 1 FROM users WHERE email=? COLLATE NOCASE AND id<>?').get(address, u.id)) throw new AppError('That email address is already linked to another account.');\n  if (d.prepare('SELECT 1 FROM users WHERE username=? COLLATE NOCASE AND id<>?').get(address, u.id)) throw new AppError('That email address is already used as a username.');\n  d.prepare('UPDATE users SET username=?,email=?,mobile=?,failed_attempts=0,locked_until=0 WHERE id=?').run(address, address, phone, u.id);\n  Audit.log({ ...u, username: address }, 'auth.email_linked', null);\n  return { email: address };\n}\n\nfunction recoverPasswordByEmail(email, nextPassword) {\n  checkPassword(nextPassword, 'New password');\n  const address = String(email || '').trim().toLowerCase();\n  const d = db.get();\n  const u = d.prepare(\"SELECT * FROM users WHERE email=? COLLATE NOCASE AND role='owner' AND active=1\").get(address);\n  if (!u) throw genericRecoveryError();\n  d.prepare('UPDATE users SET password_hash=?,failed_attempts=0,locked_until=0 WHERE id=?').run(hashPassword(nextPassword), u.id);\n  Audit.log(u, 'auth.password_recovered_email', null);\n  return true;\n}\n\nfunction login(username, password) {
+function linkEmail(username, password, email, mobile) {
+  const d = db.get();
+  const u = d.prepare("SELECT * FROM users WHERE username=? AND role='owner' AND active=1").get(String(username || '').trim());
+  if (!u || !verifyPassword(String(password || ''), u.password_hash)) throw new AppError('Current username or password is incorrect.');
+  const address = String(email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address) || address.length > 254) throw new AppError('Enter a valid email address.');
+  const phone = V.str(mobile, 'Mobile number', { required: true, min: 7, max: 20 });
+  if (d.prepare('SELECT 1 FROM users WHERE email=? COLLATE NOCASE AND id<>?').get(address, u.id)) throw new AppError('That email address is already linked to another account.');
+  if (d.prepare('SELECT 1 FROM users WHERE username=? COLLATE NOCASE AND id<>?').get(address, u.id)) throw new AppError('That email address is already used as a username.');
+  d.prepare('UPDATE users SET username=?,email=?,mobile=?,failed_attempts=0,locked_until=0 WHERE id=?').run(address, address, phone, u.id);
+  Audit.log({ ...u, username: address }, 'auth.email_linked', null);
+  return { email: address };
+}
+
+function recoverPasswordByEmail(email, nextPassword) {
+  checkPassword(nextPassword, 'New password');
+  const address = String(email || '').trim().toLowerCase();
+  const d = db.get();
+  const u = d.prepare("SELECT * FROM users WHERE email=? COLLATE NOCASE AND role='owner' AND active=1").get(address);
+  if (!u) throw genericRecoveryError();
+  d.prepare('UPDATE users SET password_hash=?,failed_attempts=0,locked_until=0 WHERE id=?').run(hashPassword(nextPassword), u.id);
+  Audit.log(u, 'auth.password_recovered_email', null);
+  return true;
+}
+
+function login(username, password) {
   const fail = () => new AppError('Invalid username or password.', 'LOGIN_FAILED');
   if (typeof username !== 'string' || typeof password !== 'string' || !username || password.length > 128) throw fail();
   const d = db.get();
