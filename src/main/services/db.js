@@ -144,6 +144,11 @@ CREATE TABLE recovery_credentials (
   created_at      TEXT NOT NULL
 );
 `,
+  3: `
+ALTER TABLE users ADD COLUMN email TEXT;
+ALTER TABLE users ADD COLUMN mobile TEXT;
+CREATE UNIQUE INDEX idx_users_email ON users(email COLLATE NOCASE) WHERE email IS NOT NULL AND email <> '';
+`,
 };
 
 function configure(d) {
