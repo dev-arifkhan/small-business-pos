@@ -8,6 +8,9 @@ function dashboard() {
   const today = V.localDate();
   const a = V.dayStartISO(today), b = V.dayEndISO(today);
   const t = d.prepare("SELECT COALESCE(SUM(total),0) AS total, COUNT(*) AS count FROM sales WHERE status='completed' AND created_at>=? AND created_at<?").get(a, b);
+  const profit = d.prepare(`SELECT COALESCE(SUM(CASE WHEN si.cost IS NOT NULL THEN (si.unit_price - si.cost) * si.qty ELSE 0 END),0) AS total,
+    SUM(CASE WHEN si.cost IS NULL THEN 1 ELSE 0 END) AS uncosted_lines
+    FROM sale_items si JOIN sales s ON s.id=si.sale_id WHERE s.status='completed' AND s.created_at>=? AND s.created_at<?`).get(a, b);
   const prod = d.prepare('SELECT COUNT(*) AS total, COALESCE(SUM(active),0) AS active FROM products').get();
   const low = d.prepare('SELECT id,name,code,stock,low_stock FROM products WHERE active=1 AND stock <= low_stock ORDER BY stock, name COLLATE NOCASE LIMIT 10').all();
   const lowCount = d.prepare('SELECT COUNT(*) AS c FROM products WHERE active=1 AND stock <= low_stock').get().c;
@@ -18,7 +21,7 @@ function dashboard() {
     GROUP BY si.name ORDER BY qty DESC, revenue DESC LIMIT 5`).all(since);
   const S = Settings.getAll();
   return {
-    today: { total: t.total, count: t.count },
+    today: { total: t.total, count: t.count, profit: profit.total, uncostedLines: profit.uncosted_lines || 0 },
     products: { total: prod.total, active: prod.active },
     lowStock: { count: lowCount, items: low },
     recent, top,
