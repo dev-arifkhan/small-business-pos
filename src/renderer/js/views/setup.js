@@ -65,8 +65,8 @@ Views.setup = function renderSetup(root, onDone) {
       const verify = h('button', { class: 'btn sm', type: 'button', onclick: async () => {
         err.textContent = '';
         try {
-          data.owner_email = email.value.trim().toLowerCase(); data.auth_api_url = apiUrl.value.trim();
-          await busy(verify, async () => { await api('auth:otp:verify', { apiUrl: data.auth_api_url, email: data.owner_email, purpose: 'signup', code: otp.value.trim() }); data.emailVerified = true; toast('Email verified successfully.', 'ok'); verify.textContent = 'Verified'; verify.disabled = true; });
+          data.owner_email = email.value.trim().toLowerCase();
+          await busy(verify, async () => { await api('auth:otp:verify', { email: data.owner_email, purpose: 'signup', code: otp.value.trim() }); data.emailVerified = true; toast('Email verified successfully.', 'ok'); verify.textContent = 'Verified'; verify.disabled = true; });
         } catch (ex) { err.textContent = ex.message; }
       } }, 'Verify code');
       email.addEventListener('input', () => { data.emailVerified = false; verify.disabled = false; verify.textContent = 'Verify code'; });
