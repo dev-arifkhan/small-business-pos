@@ -28,8 +28,8 @@ window.App = {
   async logout() { this.teardown(); try { await api('auth:logout'); } catch (_) { /* ignore */ } this.user = null; location.reload(); },
 
   nav() {
-    const all = [['dashboard', 'Dashboard', '▦'], ['billing', 'Billing', '🧾'], ['products', 'Products', '📦'], ['inventory', 'Inventory', '📊'], ['offers', 'Offers', '🏷'],
-      ['sales', this.user.role === 'owner' ? 'Sales history' : 'My sales', '🕘'], ['settings', 'Settings', '⚙']];
+    const all = [['dashboard', 'Dashboard', '▦'], ['billing', 'Billing', '▤'], ['products', 'Products', '□'], ['inventory', 'Inventory', '▥'], ['offers', 'Offers', '◇'],
+      ['sales', this.user.role === 'owner' ? 'Sales history' : 'My sales', '◷'], ['settings', 'Settings', '⚙']];
     return all.filter(([k]) => Views[k].roles.includes(this.user.role));
   },
 
