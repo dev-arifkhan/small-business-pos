@@ -29,3 +29,5 @@ logs/
 Thumbs.db
 .vscode/
 .idea/
+
+workers/email-otp/.wrangler/

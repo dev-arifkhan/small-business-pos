@@ -1,5 +1,5 @@
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "access-control-allow-origin": "*" } });
-const emailOk = (v) => typeof v === "string" && v.length <= 254 && /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(v);
+const emailOk = (v) => typeof v === "string" && v.length <= 254 && /^[^ @]+@[^ @]+[.][^ @]+$/.test(v);
 const purposes = new Set(["signup", "link", "password_reset"]);
 
 async function callGoogleScript(env, payload) {
@@ -61,7 +61,7 @@ export default {
 
       if (url.pathname === "/otp/verify") {
         const code = String(body.code || "");
-        if (!/^\\d{6}$/.test(code)) {
+        if (!/^[0-9]{6}$/.test(code)) {
           return json({ error: "Enter the 6-digit verification code." }, 400);
         }
         return await callGoogleScript(env, { action: "verify", email, purpose, code });
