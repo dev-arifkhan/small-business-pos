@@ -32,7 +32,7 @@ function genericRecoveryError() {
   return new AppError('Unable to recover the account. Check the details and try again.', 'RECOVERY_FAILED');
 }
 
-const publicUser = (u) => ({ id: u.id, username: u.username, display_name: u.display_name, role: u.role });
+const publicUser = (u) => ({ id: u.id, username: u.username, email: u.email || '', mobile: u.mobile || '', display_name: u.display_name, role: u.role });
 
 function checkPassword(pw, name = 'Password') {
   if (typeof pw !== 'string') throw new AppError(`${name} is required.`);
@@ -132,7 +132,7 @@ function recoverPassword(username, code, nextPassword) {
   return { recoveryCode: replacement };
 }
 
-function login(username, password) {
+function linkEmail(username, password, email, mobile) {\n  const d = db.get();\n  const u = d.prepare('SELECT * FROM users WHERE username=? AND role=\\'owner\\' AND active=1').get(String(username || '').trim());\n  if (!u || !verifyPassword(String(password || ''), u.password_hash)) throw new AppError('Current username or password is incorrect.');\n  const address = String(email || '').trim().toLowerCase();\n  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(address) || address.length > 254) throw new AppError('Enter a valid email address.');\n  const phone = V.str(mobile, 'Mobile number', { required: true, min: 7, max: 20 });\n  if (d.prepare('SELECT 1 FROM users WHERE email=? COLLATE NOCASE AND id<>?').get(address, u.id)) throw new AppError('That email address is already linked to another account.');\n  if (d.prepare('SELECT 1 FROM users WHERE username=? COLLATE NOCASE AND id<>?').get(address, u.id)) throw new AppError('That email address is already used as a username.');\n  d.prepare('UPDATE users SET username=?,email=?,mobile=?,failed_attempts=0,locked_until=0 WHERE id=?').run(address, address, phone, u.id);\n  Audit.log({ ...u, username: address }, 'auth.email_linked', null);\n  return { email: address };\n}\n\nfunction recoverPasswordByEmail(email, nextPassword) {\n  checkPassword(nextPassword, 'New password');\n  const address = String(email || '').trim().toLowerCase();\n  const d = db.get();\n  const u = d.prepare(\"SELECT * FROM users WHERE email=? COLLATE NOCASE AND role='owner' AND active=1\").get(address);\n  if (!u) throw genericRecoveryError();\n  d.prepare('UPDATE users SET password_hash=?,failed_attempts=0,locked_until=0 WHERE id=?').run(hashPassword(nextPassword), u.id);\n  Audit.log(u, 'auth.password_recovered_email', null);\n  return true;\n}\n\nfunction login(username, password) {
   const fail = () => new AppError('Invalid username or password.', 'LOGIN_FAILED');
   if (typeof username !== 'string' || typeof password !== 'string' || !username || password.length > 128) throw fail();
   const d = db.get();
@@ -214,4 +214,4 @@ function resetPassword(id, newPassword, actor) {
   Audit.log(actor, 'user.reset_password', u.username);
 }
 
-module.exports = { needsSetup, completeSetup, login, changePassword, recoverPassword, rotateRecoveryCode, listUsers, saveUser, resetPassword };
+module.exports = { needsSetup, completeSetup, login, linkEmail, recoverPasswordByEmail, changePassword, recoverPassword, rotateRecoveryCode, listUsers, saveUser, resetPassword };
