@@ -18,7 +18,7 @@ Views.products = {
         const r = await api('products:list', { q: st.q, category: st.category, status: st.status, limit: st.limit, offset: st.offset });
         tbody.replaceChildren(...(r.rows.length ? r.rows.map((p) => h('tr', { class: p.stock <= p.low_stock && p.active ? 'low' : '' },
           h('td', { class: 'mono' }, p.code || h('span', { class: 'muted' }, '—')), h('td', null, p.name), h('td', null, p.category || h('span', { class: 'muted' }, '—')),
-          h('td', { class: 'num' }, money(p.price)), h('td', { class: 'num' }, p.cost == null ? '—' : money(p.cost)),
+          h('td', { class: 'num' }, money(p.price)), h('td', { class: 'num' }, p.buying_price == null ? '—' : money(p.buying_price)),
           h('td', { class: 'num' }, `${p.stock}`, p.active && p.stock <= p.low_stock ? [' ', chip(p.stock <= 0 ? 'Out' : 'Low', p.stock <= 0 ? 'bad' : 'warn')] : null),
           h('td', null, chip(p.active ? 'Active' : 'Inactive', p.active ? 'ok' : '')),
           h('td', { class: 'act' }, h('button', { class: 'btn sm', onclick: () => edit(p) }, 'Edit'), ' ', h('button', { class: 'btn sm danger', onclick: () => remove(p) }, 'Delete'))))
@@ -33,14 +33,14 @@ Views.products = {
     async function edit(p) {
       const cats = await api('products:categories').catch(() => []);
       const isNew = !p;
-      p = p || { name: '', code: '', category: '', price: null, cost: null, stock: 0, low_stock: 5, active: 1 };
+      p = p || { name: '', code: '', category: '', price: null, buying_price: null, stock: 0, low_stock: 5, active: 1 };
       const dl = h('datalist', { id: 'cat-list' }, cats.map((c) => h('option', { value: c })));
       const form = h('form', { id: 'product-form', novalidate: true },
         field('Product name', inp('name', { value: p.name, required: true, maxlength: 120, autofocus: true }), null, true),
         h('div', { class: 'cols c2' }, field('Product code / barcode', inp('code', { value: p.code || '', maxlength: 64, placeholder: 'Type or paste the number' }), 'Must be unique, no spaces'),
           field('Category', inp('category', { value: p.category, maxlength: 60, list: 'cat-list' })), dl),
         h('div', { class: 'cols c2' }, field(`Selling price (${App.cur.symbol})`, inp('price', { value: p.price == null ? '' : Money.toInput(p.price), inputmode: 'decimal', required: true }), null, true),
-          field(`Cost price (${App.cur.symbol}, optional)`, inp('cost', { value: p.cost == null ? '' : Money.toInput(p.cost), inputmode: 'decimal' }))),
+          field(`Buying price (${App.cur.symbol}, optional)`, inp('buying_price', { value: p.buying_price == null ? '' : Money.toInput(p.buying_price), inputmode: 'decimal' }))),
         h('div', { class: 'cols c2' }, field('Stock quantity', inp('stock', { value: p.stock, inputmode: 'numeric' }), isNew ? 'Recorded as opening stock' : 'Changes are saved in the stock history'),
           field('Low-stock threshold', inp('low_stock', { value: p.low_stock, inputmode: 'numeric' }), 'Alert when stock is at or below this')),
         chk('active', 'Active (inactive products cannot be sold)', !!p.active), h('div', { class: 'form-error' }));
@@ -90,7 +90,7 @@ Views.products = {
         h('button', { class: 'btn primary', onclick: () => edit(null) }, '＋ Add product'))),
       h('div', { class: 'toolbar' }, q, cat, stat),
       h('div', { class: 'table-wrap' }, h('table', { class: 'table' }, h('thead', null, h('tr', null,
-        ['Code / barcode', 'Name', 'Category', 'Price', 'Cost', 'Stock', 'Status', ''].map((t, i) => h('th', { class: i === 3 || i === 4 || i === 5 ? 'num' : '' }, t)))), tbody)), pager);
+        ['Code / barcode', 'Name', 'Category', 'Selling price', 'Buying price', 'Stock', 'Status', ''].map((t, i) => h('th', { class: i === 3 || i === 4 || i === 5 ? 'num' : '' }, t)))), tbody)), pager);
     load();
   },
 };

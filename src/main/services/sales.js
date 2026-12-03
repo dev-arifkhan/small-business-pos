@@ -14,6 +14,11 @@ function formatInvoice(prefix, n) {
   return `${prefix ? prefix + '-' : ''}${String(n).padStart(6, '0')}`;
 }
 
+function redactSale(sale, user) {
+  if (!sale || user.role === 'owner') return sale;
+  return { ...sale, items: sale.items.map(({ cost, ...item }) => item) };
+}
+
 function getSale(id) {
   const d = db.get();
   const sale = d.prepare('SELECT * FROM sales WHERE id=?').get(V.int(id, 'Sale', { min: 1 }));
@@ -36,7 +41,7 @@ function checkout(input, user) {
   const d = db.get();
   const token = V.str(input && input.clientToken, 'Sale token', { required: true, min: 8, max: 80 });
   const existing = d.prepare('SELECT id FROM sales WHERE client_token=?').get(token);
-  if (existing) return { sale: getSale(existing.id), duplicate: true };
+  if (existing) return { sale: redactSale(getSale(existing.id), user), duplicate: true };
 
   const pay = (input && input.payment) || {};
   const method = V.oneOf(pay.method, 'Payment method', METHODS);
@@ -83,7 +88,7 @@ function checkout(input, user) {
   });
 
   try {
-    return { sale: getSale(run.immediate()), duplicate: false };
+    return { sale: redactSale(getSale(run.immediate()), user), duplicate: false };
   } catch (e) {
     // Two identical submissions racing: the unique token index rejects the second; return the first.
     if (e && String(e.code).startsWith('SQLITE_CONSTRAINT') && /client_token/.test(e.message)) {
@@ -160,7 +165,7 @@ function getForUser(id, user) {
       throw new AppError('You do not have access to this sale.', 'FORBIDDEN');
     }
   }
-  return sale;
+  return redactSale(sale, user);
 }
 
 function allForExport(f, user) {

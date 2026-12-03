@@ -15,7 +15,7 @@ function parseProduct(data) {
     code: code || null,
     category: V.str(data.category, 'Category', { max: 60 }),
     price: V.money(data.price, 'Selling price'),
-    cost: V.money(data.cost, 'Cost price', { required: false }),
+    cost: V.money(data.buying_price == null || data.buying_price === '' ? data.cost : data.buying_price, 'Buying price', { required: false }),
     stock: V.int(data.stock == null || data.stock === '' ? 0 : data.stock, 'Stock quantity', { min: -1000000, max: 10000000 }),
     low_stock: V.int(data.low_stock == null || data.low_stock === '' ? 5 : data.low_stock, 'Low-stock threshold', { min: 0, max: 1000000 }),
     active: V.bool(data.active) ? 1 : 0,
@@ -37,8 +37,8 @@ function create(data, user) {
   const d = db.get();
   try {
     return d.transaction(() => {
-      const info = d.prepare(`INSERT INTO products(name,code,category,price,cost,stock,low_stock,active,created_at,updated_at)
-        VALUES (?,?,?,?,?,?,?,?,?,?)`).run(p.name, p.code, p.category, p.price, p.cost, p.stock, p.low_stock, p.active, now(), now());
+      const info = d.prepare(`INSERT INTO products(name,code,category,price,cost,buying_price,stock,low_stock,active,created_at,updated_at)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(p.name, p.code, p.category, p.price, p.cost, p.cost, p.stock, p.low_stock, p.active, now(), now());
       const id = Number(info.lastInsertRowid);
       if (p.stock !== 0) addMovement(id, p.stock, p.stock, 'Opening stock', null, user);
       Audit.log(user, 'product.create', `${p.name} (#${id})`);
@@ -55,8 +55,8 @@ function update(id, data, user, reason = 'Edited in product form') {
     d.transaction(() => {
       const old = d.prepare('SELECT * FROM products WHERE id=?').get(id);
       if (!old) throw new AppError('Product not found.');
-      d.prepare(`UPDATE products SET name=?,code=?,category=?,price=?,cost=?,stock=?,low_stock=?,active=?,updated_at=? WHERE id=?`)
-        .run(p.name, p.code, p.category, p.price, p.cost, p.stock, p.low_stock, p.active, now(), id);
+      d.prepare(`UPDATE products SET name=?,code=?,category=?,price=?,cost=?,buying_price=?,stock=?,low_stock=?,active=?,updated_at=? WHERE id=?`)
+        .run(p.name, p.code, p.category, p.price, p.cost, p.cost, p.stock, p.low_stock, p.active, now(), id);
       if (p.stock !== old.stock) addMovement(id, p.stock - old.stock, p.stock, reason, null, user);
       Audit.log(user, 'product.update', `${p.name} (#${id})`);
     })();

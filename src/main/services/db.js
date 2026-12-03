@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const Database = require('better-sqlite3');
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 let db = null;
 let dbFile = null;
 
@@ -148,6 +148,11 @@ CREATE TABLE recovery_credentials (
 ALTER TABLE users ADD COLUMN email TEXT;
 ALTER TABLE users ADD COLUMN mobile TEXT;
 CREATE UNIQUE INDEX idx_users_email ON users(email COLLATE NOCASE) WHERE email IS NOT NULL AND email <> '';
+`,
+  4: `
+ALTER TABLE products ADD COLUMN buying_price INTEGER CHECK (buying_price IS NULL OR buying_price >= 0);
+UPDATE products SET buying_price = cost WHERE buying_price IS NULL;
+CREATE INDEX idx_products_buying_price ON products(buying_price);
 `,
 };
 
