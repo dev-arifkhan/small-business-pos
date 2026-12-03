@@ -32,6 +32,12 @@ export default {
       if (!emailOk(email) || !purposes.has(purpose)) return json({ error: "Enter a valid email and supported purpose." }, 400);
       if (url.pathname === "/otp/send") {
         const now = Date.now();
+        const ip = request.headers.get("cf-connecting-ip") || "unknown";
+        const ipHash = await digest(ip + ":" + (env.RATE_LIMIT_SECRET || "pos-email-otp"));
+        const day = new Date(now).toISOString().slice(0, 10);
+        const limit = await env.OTP_DB.prepare("INSERT INTO otp_ip_limits(ip_hash,day_key,send_count) VALUES(?,?,1) ON CONFLICT(ip_hash) DO UPDATE SET day_key=excluded.day_key,send_count=CASE WHEN otp_ip_limits.day_key=excluded.day_key THEN otp_ip_limits.send_count+1 ELSE 1 END RETURNING send_count")
+          .bind(ipHash, day).first();
+        if (limit && limit.send_count > 50) return json({ error: "Daily verification email limit reached for this network. Try again tomorrow." }, 429);
         const old = await env.OTP_DB.prepare("SELECT last_sent_at FROM email_otps WHERE email=? AND purpose=?").bind(email, purpose).first();
         if (old && now - old.last_sent_at < 60000) return json({ error: "Please wait before requesting another code." }, 429);
         const code = otpCode();
