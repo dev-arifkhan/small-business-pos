@@ -115,7 +115,11 @@ Views.setup = function renderSetup(root, onDone) {
         if (data.tax_enabled && !Money.parsePercent(data.tax_rate_pct)) throw new Error('Enter a tax rate between 0 and 100 (for example 5).');
       }
       if (step < steps.length - 1) { step++; draw(); return; }
-      need('owner_email', 'Owner email');\n      need('owner_mobile', 'Mobile number');\n      need('auth_api_url', 'Email OTP service URL');\n      if (!data.emailVerified) throw new Error('Verify your owner email address before finishing setup.');\n      data.username = data.owner_email;
+      need('owner_email', 'Owner email');
+      need('owner_mobile', 'Mobile number');
+      need('auth_api_url', 'Email OTP service URL');
+      if (!data.emailVerified) throw new Error('Verify your owner email address before finishing setup.');
+      data.username = data.owner_email;
       if ((data.password || '').length < 8) throw new Error('Password must be at least 8 characters.');
       if (data.password !== data.password2) throw new Error('Passwords do not match.');
       await busy(next, async () => {
