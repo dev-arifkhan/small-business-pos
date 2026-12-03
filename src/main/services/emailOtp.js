@@ -1,7 +1,10 @@
 'use strict';
 const { AppError } = require('./errors');
 
-function baseUrl(value) {
+// Public endpoint for this installation's Cloudflare Email OTP Worker.
+const DEFAULT_BASE_URL = 'https://small-business-pos-email-otp.arifkhan-pos.workers.dev';
+
+function baseUrl(value = DEFAULT_BASE_URL) {
   const raw = String(value || '').trim().replace(/\/+$/, '');
   let parsed;
   try { parsed = new URL(raw); } catch (_) { throw new AppError('Enter the HTTPS URL of your deployed email OTP service.'); }
@@ -34,4 +37,4 @@ async function verify(apiUrl, email, purpose, code) {
   if (!['signup', 'link', 'password_reset'].includes(purpose)) throw new AppError('Invalid verification purpose.');
   return request(apiUrl, '/otp/verify', { email: address, purpose, code: String(code) });
 }
-module.exports = { send, verify, baseUrl };
+module.exports = { send, verify, baseUrl, DEFAULT_BASE_URL };
