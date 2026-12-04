@@ -20,7 +20,7 @@ function navIcon(name) {
 }
 
 window.App = {
-  user: null, settings: null, cur: { code: 'INR', symbol: '₹' }, storeName: '', view: null, cleanup: null, idleTimer: null,
+  user: null, settings: null, cur: { code: 'INR', symbol: '₹' }, storeName: '', view: null, cleanup: null, idleTimer: null, viewRequest: 0,
   root: document.getElementById('app'),
 
   applySettings(s) {
@@ -69,11 +69,31 @@ window.App = {
   async navigate(name) {
     if (!Views[name] || !Views[name].roles.includes(this.user.role)) return;
     this.teardown(); this.armIdle();
-    document.querySelectorAll('.nav button').forEach((b) => b.classList.toggle('active', b.dataset.view === name));
+    const request = ++this.viewRequest;
+    document.querySelectorAll('.nav button').forEach((b) => {
+      const active = b.dataset.view === name;
+      b.classList.toggle('active', active);
+      if (active) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
     const content = document.getElementById('content');
-    const host = h('div'); content.replaceChildren(host); this.view = name;
-    try { const c = await Views[name].render(host); if (typeof c === 'function') this.cleanup = c; }
-    catch (e) { host.replaceChildren(h('div', { class: 'banner bad' }, e.message)); }
+    const host = h('div', { class: 'view-host', 'aria-busy': 'true' });
+    host.append(h('div', { class: 'page-head' }, h('div', { class: 'skeleton skeleton-heading' })),
+      h('div', { class: 'stats' }, ...Array.from({ length: 4 }, () => h('div', { class: 'card skeleton-card' }, h('div', { class: 'skeleton skeleton-line' }), h('div', { class: 'skeleton skeleton-value' })))),
+      h('div', { class: 'card skeleton-panel' }, h('div', { class: 'skeleton skeleton-line' }), h('div', { class: 'skeleton skeleton-line short' }), h('div', { class: 'skeleton skeleton-line' })));
+    content.replaceChildren(host); this.view = name;
+    try {
+      const cleanup = await Views[name].render(host);
+      if (request !== this.viewRequest) { if (typeof cleanup === 'function') cleanup(); return; }
+      host.removeAttribute('aria-busy');
+      if (typeof cleanup === 'function') this.cleanup = cleanup;
+    } catch (e) {
+      if (request !== this.viewRequest) return;
+      host.removeAttribute('aria-busy');
+      host.replaceChildren(h('section', { class: 'card view-error', role: 'alert' },
+        h('h2', null, 'This page could not be loaded'),
+        h('p', { class: 'muted' }, e && e.message ? e.message : 'An unexpected error occurred.'),
+        h('button', { class: 'btn primary', onclick: () => this.navigate(name) }, 'Try again')));
+    }
     content.scrollTop = 0;
   },
 
