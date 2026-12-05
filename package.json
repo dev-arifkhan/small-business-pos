@@ -1,7 +1,7 @@
 {
   "name": "small-biz-pos",
   "productName": "Small Business POS",
-  "version": "1.0.1",
+  "version": "1.0.0",
   "description": "Offline desktop point-of-sale for small cafes, shops and grocery stores",
   "main": "src/main/main.js",
   "author": "Arif Khan",
