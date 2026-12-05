@@ -12,8 +12,8 @@
     "start": "electron .",
     "dev": "electron . --dev",
     "test": "node scripts/test.js",
-    "pack": "electron-builder --win dir --x64",
-    "dist": "electron-builder --win nsis --x64",
+    "pack": "electron-builder --win dir --x64 --publish never",
+    "dist": "electron-builder --win nsis --x64 --publish never",
     "seed": "node scripts/seed.js",
     "demo": "node scripts/demo.js"
   },
