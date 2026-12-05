@@ -58,7 +58,7 @@ const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inl
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1360, height: 840, minWidth: 1024, minHeight: 640, show: false, backgroundColor: '#f3f5f8',
+    width: 1360, height: 840, minWidth: 800, minHeight: 560, resizable: true, maximizable: true, show: false, backgroundColor: '#f3f5f8',
     title: 'Small Business POS', autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
