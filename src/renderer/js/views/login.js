@@ -2,7 +2,7 @@
 Views.login = function renderLogin(root, storeName, onDone) {
   function card(title, subtitle, body) {
     root.replaceChildren(h('div', { class: 'center-page auth-page' }, h('section', { class: 'auth-brand' },
-      h('div', { class: 'auth-mark' }, 'KM'), h('div', { class: 'auth-eyebrow' }, 'RETAIL OPERATIONS'),
+      h('div', { class: 'auth-mark', 'aria-label': 'Small Business POS' }, 'POS'), h('div', { class: 'auth-eyebrow' }, 'RETAIL OPERATIONS'),
       h('h1', null, storeName || 'Small Business POS'), h('p', null, 'A clearer view of your business. Faster checkout, smarter inventory, and secure operations in one place.'),
       h('div', { class: 'auth-brand-foot' }, 'Secure local-first point of sale')),
       h('div', { class: 'card auth-card' }, h('div', { class: 'auth-kicker' }, 'ACCOUNT ACCESS'), h('h2', null, title),
