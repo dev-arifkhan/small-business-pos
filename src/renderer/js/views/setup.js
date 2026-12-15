@@ -51,30 +51,10 @@ Views.setup = function renderSetup(root, onDone) {
         taxChk, taxFields,
       ];
     } },
-    { title: 'Owner account & email verification', render() {
-      const email = inp('owner_email', { value: data.owner_email, type: 'email', required: true, maxlength: 254, autofocus: true });
-      const mobile = inp('owner_mobile', { value: data.owner_mobile, required: true, maxlength: 20, inputmode: 'tel' });
-      const otp = inp('otp', { required: true, maxlength: 6, inputmode: 'numeric', placeholder: '6-digit code' });
-      const send = h('button', { class: 'btn sm', type: 'button', onclick: async () => {
-        err.textContent = '';
-        try {
-          data.owner_email = email.value.trim().toLowerCase();
-          await busy(send, async () => { await api('auth:otp:send', { email: data.owner_email, purpose: 'signup' }); toast('Verification code sent. Check your inbox.', 'ok'); });
-        } catch (ex) { err.textContent = ex.message; }
-      } }, 'Send OTP');
-      const verify = h('button', { class: 'btn sm', type: 'button', onclick: async () => {
-        err.textContent = '';
-        try {
-          data.owner_email = email.value.trim().toLowerCase();
-          await busy(verify, async () => { await api('auth:otp:verify', { email: data.owner_email, purpose: 'signup', code: otp.value.trim() }); data.emailVerified = true; toast('Email verified successfully.', 'ok'); verify.textContent = 'Verified'; verify.disabled = true; });
-        } catch (ex) { err.textContent = ex.message; }
-      } }, 'Verify code');
-      email.addEventListener('input', () => { data.emailVerified = false; verify.disabled = false; verify.textContent = 'Verify code'; });
+    { title: 'Owner account', render() {
       return [
-        h('p', { class: 'muted' }, 'This account has full access. Your verified email becomes your login ID.'),
-        field('Owner email (login ID)', email, null, true),
-        field('Mobile number', mobile, null, true),
-        field('Verification code', h('div', { class: 'row' }, h('div', { class: 'grow' }, otp), send, verify)),
+        h('p', { class: 'muted' }, 'This account has full access. You can add cashier accounts later in Settings → Users.'),
+        field('Username', inp('username', { value: data.username, required: true, minlength: 3, maxlength: 30, autofocus: true }), 'Letters, digits, dot, dash, underscore', true),
         h('div', { class: 'cols c2' },
           field('Password', inp('password', { type: 'password', required: true, minlength: 8, maxlength: 128 }), 'At least 8 characters', true),
           field('Confirm password', inp('password2', { type: 'password', required: true, maxlength: 128 }), null, true)),
@@ -113,25 +93,13 @@ Views.setup = function renderSetup(root, onDone) {
         if (data.tax_enabled && !Money.parsePercent(data.tax_rate_pct)) throw new Error('Enter a tax rate between 0 and 100 (for example 5).');
       }
       if (step < steps.length - 1) { step++; draw(); return; }
-      need('owner_email', 'Owner email');
-      need('owner_mobile', 'Mobile number');
-      if (!data.emailVerified) throw new Error('Verify your owner email address before finishing setup.');
-      data.username = data.owner_email;
+      need('username', 'Username');
       if ((data.password || '').length < 8) throw new Error('Password must be at least 8 characters.');
       if (data.password !== data.password2) throw new Error('Passwords do not match.');
       await busy(next, async () => {
         const r = await api('setup:complete', data);
         data.password = data.password2 = '';
-        const code = h('div', { class: 'banner', style: { fontSize: '18px', fontWeight: '700', userSelect: 'all', overflowWrap: 'anywhere', margin: '16px 0' } }, r.recoveryCode);
-        root.replaceChildren(h('div', { class: 'center-page' }, h('div', { class: 'card setup-card' },
-          h('h1', null, 'Save your recovery code'), 
-          h('p', { class: 'muted' }, 'This code is the only way to reset the owner password if you forget it. It is shown only once. Keep it somewhere private and do not share it.'),
-          code,
-          h('button', { class: 'btn', style: { width: '100%' }, onclick: async () => {
-            try { await navigator.clipboard.writeText(r.recoveryCode); toast('Recovery code copied', 'ok'); }
-            catch (_) { toast('Select and copy the code manually.', 'error'); }
-          } }, 'Copy recovery code'),
-          h('button', { class: 'btn primary', style: { width: '100%', marginTop: '8px' }, onclick: () => onDone({ user: r.user, settings: r.settings }) }, 'I have saved it — continue'))));
+        onDone(r);
       });
     } catch (ex) { err.textContent = ex.message; }
   });

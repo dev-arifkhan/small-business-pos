@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const Database = require('better-sqlite3');
 
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 1;
 let db = null;
 let dbFile = null;
 
@@ -134,25 +134,6 @@ BEGIN SELECT RAISE(ABORT, 'Completed sales cannot be edited'); END;
 CREATE TRIGGER sale_items_immutable BEFORE UPDATE OF
   sale_id, name, code, qty, unit_price, gross, discount, net ON sale_items
 BEGIN SELECT RAISE(ABORT, 'Completed sales cannot be edited'); END;
-`,
-  2: `
-CREATE TABLE recovery_credentials (
-  user_id         INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-  code_hash       TEXT NOT NULL,
-  failed_attempts INTEGER NOT NULL DEFAULT 0,
-  locked_until    INTEGER NOT NULL DEFAULT 0,
-  created_at      TEXT NOT NULL
-);
-`,
-  3: `
-ALTER TABLE users ADD COLUMN email TEXT;
-ALTER TABLE users ADD COLUMN mobile TEXT;
-CREATE UNIQUE INDEX idx_users_email ON users(email COLLATE NOCASE) WHERE email IS NOT NULL AND email <> '';
-`,
-  4: `
-ALTER TABLE products ADD COLUMN buying_price INTEGER CHECK (buying_price IS NULL OR buying_price >= 0);
-UPDATE products SET buying_price = cost WHERE buying_price IS NULL;
-CREATE INDEX idx_products_buying_price ON products(buying_price);
 `,
 };
 

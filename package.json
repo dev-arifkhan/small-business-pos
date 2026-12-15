@@ -4,16 +4,15 @@
   "version": "1.0.0",
   "description": "Offline desktop point-of-sale for small cafes, shops and grocery stores",
   "main": "src/main/main.js",
-  "author": "Arif Khan",
+  "author": "Your Name",
   "license": "MIT",
   "private": true,
   "scripts": {
-    "postinstall": "electron-builder install-app-deps",
     "start": "electron .",
     "dev": "electron . --dev",
     "test": "node scripts/test.js",
-    "pack": "electron-builder --win dir --x64 --publish never",
-    "dist": "electron-builder --win nsis --x64 --publish never",
+    "pack": "electron-builder --win dir --x64",
+    "dist": "electron-builder --win nsis --x64",
     "seed": "node scripts/seed.js",
     "demo": "node scripts/demo.js"
   },
@@ -55,6 +54,6 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
     },
-    "npmRebuild": true
+    "npmRebuild": false
   }
 }

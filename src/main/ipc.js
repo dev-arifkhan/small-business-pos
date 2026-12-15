@@ -7,7 +7,6 @@ const path = require('path');
 
 const db = require('./services/db');
 const Auth = require('./services/auth');
-const EmailOtp = require('./services/emailOtp');
 const Settings = require('./services/settings');
 const Products = require('./services/products');
 const Offers = require('./services/offers');
@@ -26,8 +25,6 @@ let pendingImport = null;
 let current = null;          // the logged-in user (single window application)
 let mainWindow = null;
 let log = () => {};
-let pendingAuthApiUrl = '';
-const verifiedOtps = new Map();
 
 const PUBLIC = 'public', ANY = 'any', OWNER = 'owner';
 const H = {};
@@ -57,62 +54,13 @@ def('setup:pickLogo', PUBLIC, async () => {
   if (!Auth.needsSetup()) throw new AppError('Setup has already been completed.', 'FORBIDDEN');
   return { logo: await pickImage() };
 });
-def('auth:otp:send', PUBLIC, async (p) => {
-  const apiUrl = EmailOtp.baseUrl(EmailOtp.DEFAULT_BASE_URL);
-  const result = await EmailOtp.send(apiUrl, p.email, p.purpose);
-  pendingAuthApiUrl = apiUrl;
-  return result;
-});
-def('auth:otp:verify', PUBLIC, async (p) => {
-  const apiUrl = EmailOtp.baseUrl(EmailOtp.DEFAULT_BASE_URL);
-  const result = await EmailOtp.verify(apiUrl, p.email, p.purpose, p.code);
-  verifiedOtps.set(`${p.purpose}:${String(p.email || '').trim().toLowerCase()}`, Date.now() + 5 * 60 * 1000);
-  pendingAuthApiUrl = apiUrl;
-  if (p.purpose === 'password_reset') Settings.setInternal('auth_api_url', apiUrl);
-  return result;
-});
-def('setup:complete', PUBLIC, (p) => {
-  const emailKey = `signup:${String(p.owner_email || '').trim().toLowerCase()}`;
-  if (!(verifiedOtps.get(emailKey) > Date.now())) { verifiedOtps.delete(emailKey); throw new AppError('Verify the owner email address before completing setup.', 'EMAIL_NOT_VERIFIED'); }
-  verifiedOtps.delete(emailKey);
-  if (pendingAuthApiUrl) Settings.setInternal('auth_api_url', pendingAuthApiUrl);
-  const result = Auth.completeSetup(p);
-  const { recoveryCode, ...user } = result;
-  current = user;
-  return { user: current, settings: Settings.getPublic(), recoveryCode };
-});
-def('auth:register', PUBLIC, (p) => {
-  const email = String(p && p.email || '').trim().toLowerCase();
-  const key = `signup:${email}`;
-  if (!(verifiedOtps.get(key) > Date.now())) { verifiedOtps.delete(key); throw new AppError('Verify your email address before creating an account.', 'EMAIL_NOT_VERIFIED'); }
-  verifiedOtps.delete(key);
-  Auth.registerCashier(p);
-  current = Auth.login(email, p.password);
-  return current;
-});
-def('auth:recover', PUBLIC, (p) => Auth.recoverPassword(p && p.username, p && p.recoveryCode, p && p.password));
-def('auth:linkEmail', PUBLIC, (p) => {
-  const email = String(p && p.email || '').trim().toLowerCase();
-  const key = `link:${email}`;
-  if (!(verifiedOtps.get(key) > Date.now())) { verifiedOtps.delete(key); throw new AppError('Verify this email address before linking it to your account.', 'EMAIL_NOT_VERIFIED'); }
-  verifiedOtps.delete(key);
-  Settings.setInternal('auth_api_url', pendingAuthApiUrl || EmailOtp.DEFAULT_BASE_URL);
-  return Auth.linkEmail(p.username, p.password, email, p.mobile);
-});
-def('auth:emailReset', PUBLIC, (p) => {
-  const email = String(p && p.email || '').trim().toLowerCase();
-  const key = `password_reset:${email}`;
-  if (!(verifiedOtps.get(key) > Date.now())) { verifiedOtps.delete(key); throw new AppError('Verify this email address before resetting the password.', 'EMAIL_NOT_VERIFIED'); }
-  verifiedOtps.delete(key);
-  return Auth.recoverPasswordByEmail(email, p.password);
-});
+def('setup:complete', PUBLIC, (p) => { current = Auth.completeSetup(p); return { user: current, settings: Settings.getPublic() }; });
 def('auth:login', PUBLIC, (p) => {
   current = Auth.login(p && p.username, p && p.password);
   return { user: current, settings: Settings.getPublic() };
 });
 def('auth:logout', ANY, () => { Audit.log(current, 'auth.logout', null); current = null; return true; });
 def('auth:changePassword', ANY, (p, u) => Auth.changePassword(u.id, p.current, p.next));
-def('auth:rotateRecoveryCode', OWNER, (p, u) => Auth.rotateRecoveryCode(u.id, p.currentPassword));
 
 // ---------- settings ----------
 def('settings:public', ANY, () => Settings.getPublic());
